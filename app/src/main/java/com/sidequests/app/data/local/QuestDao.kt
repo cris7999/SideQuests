@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.SessionLogEntity
+import com.sidequests.app.data.model.SubTaskEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,11 +26,17 @@ interface QuestDao {
     @Query("SELECT * FROM session_logs ORDER BY timestampMillis DESC")
     fun observeAllLogs(): Flow<List<SessionLogEntity>>
 
+    @Query("SELECT * FROM sub_tasks ORDER BY orderIndex ASC, id ASC")
+    fun observeAllSubTasks(): Flow<List<SubTaskEntity>>
+
     @Query("SELECT * FROM quests")
     suspend fun getAllQuestsOnce(): List<QuestEntity>
 
     @Query("SELECT * FROM session_logs")
     suspend fun getAllLogsOnce(): List<SessionLogEntity>
+
+    @Query("SELECT * FROM sub_tasks")
+    suspend fun getAllSubTasksOnce(): List<SubTaskEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQuest(quest: QuestEntity): Long
@@ -43,6 +50,21 @@ interface QuestDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: SessionLogEntity): Long
 
+    @Query("DELETE FROM session_logs WHERE id = :logId")
+    suspend fun deleteLogById(logId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSubTask(subTask: SubTaskEntity): Long
+
+    @Update
+    suspend fun updateSubTask(subTask: SubTaskEntity)
+
+    @Delete
+    suspend fun deleteSubTask(subTask: SubTaskEntity)
+
+    @Query("DELETE FROM sub_tasks")
+    suspend fun clearAllSubTasks()
+
     @Query("DELETE FROM session_logs")
     suspend fun clearAllLogs()
 
@@ -50,10 +72,16 @@ interface QuestDao {
     suspend fun clearAllQuests()
 
     @Transaction
-    suspend fun replaceAllData(quests: List<QuestEntity>, logs: List<SessionLogEntity>) {
+    suspend fun replaceAllData(
+        quests: List<QuestEntity>,
+        logs: List<SessionLogEntity>,
+        subTasks: List<SubTaskEntity> = emptyList()
+    ) {
+        clearAllSubTasks()
         clearAllLogs()
         clearAllQuests()
         quests.forEach { insertQuest(it) }
         logs.forEach { insertLog(it) }
+        subTasks.forEach { insertSubTask(it) }
     }
 }

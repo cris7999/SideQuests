@@ -5,12 +5,15 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.SessionLogEntity
+import com.sidequests.app.data.model.SubTaskEntity
 
 @Database(
-    entities = [QuestEntity::class, SessionLogEntity::class],
-    version = 1,
+    entities = [QuestEntity::class, SessionLogEntity::class, SubTaskEntity::class],
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -21,13 +24,34 @@ abstract class SideQuestsDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: SideQuestsDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sub_tasks` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `questId` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `isDone` INTEGER NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        FOREIGN KEY(`questId`) REFERENCES `quests`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sub_tasks_questId` ON `sub_tasks` (`questId`)")
+            }
+        }
+
         fun getInstance(context: Context): SideQuestsDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     SideQuestsDatabase::class.java,
                     "sidequests.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

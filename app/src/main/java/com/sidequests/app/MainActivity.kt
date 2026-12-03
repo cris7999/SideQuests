@@ -9,21 +9,33 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ListAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -56,7 +69,7 @@ private enum class TopDestination(
     val icon: ImageVector
 ) {
     HOME("home", "Hoy", Icons.Rounded.Bolt),
-    QUESTS("quests", "Quests", Icons.Rounded.ListAlt),
+    QUESTS("quests", "Quests", Icons.AutoMirrored.Rounded.ListAlt),
     PROGRESS("progress", "Progreso", Icons.Rounded.BarChart)
 }
 
@@ -81,6 +94,8 @@ private fun SideQuestsRoot(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val selectedTheme by viewModel.selectedTheme.collectAsState()
+    val postTimerPrompt by viewModel.postTimerPrompt.collectAsState()
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -88,6 +103,7 @@ private fun SideQuestsRoot(
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddSheet by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
+    var showDailyGoalDialog by remember { mutableStateOf(false) }
     var selectedQuestForDetail by remember { mutableStateOf<QuestWithStats?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -107,8 +123,15 @@ private fun SideQuestsRoot(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.events.collect { message ->
-            snackbarHostState.showSnackbar(message)
+        viewModel.events.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = if (event.undoLogId != null) "Deshacer" else null,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && event.undoLogId != null) {
+                viewModel.undoLog(event.undoLogId)
+            }
         }
     }
 
@@ -179,6 +202,7 @@ private fun SideQuestsRoot(
                 HomeScreen(
                     state = state,
                     onSelectGap = viewModel::selectGap,
+                    onSelectEnergy = viewModel::selectEnergy,
                     onPickRandom = viewModel::pickRandomForGap,
                     onQuickLog = viewModel::quickLog,
                     onStartTimer = viewModel::startTimer,
@@ -188,7 +212,8 @@ private fun SideQuestsRoot(
                     onQuestClick = { selectedQuestForDetail = it },
                     onSeedSamples = viewModel::seedSamples,
                     onOpenAddSheet = { showAddSheet = true },
-                    onOpenThemePicker = { showThemePicker = true }
+                    onOpenThemePicker = { showThemePicker = true },
+                    onEditDailyGoal = { showDailyGoalDialog = true }
                 )
             }
             composable(TopDestination.QUESTS.route) {
@@ -226,6 +251,53 @@ private fun SideQuestsRoot(
         )
     }
 
+    if (showDailyGoalDialog) {
+        DailyGoalDialog(
+            currentGoalMinutes = state.dailyGoalMinutes,
+            onSelectGoal = {
+                viewModel.setDailyGoalMinutes(it)
+                showDailyGoalDialog = false
+            },
+            onDismiss = { showDailyGoalDialog = false }
+        )
+    }
+
+    postTimerPrompt?.let { prompt ->
+        var nextStepText by remember(prompt.quest.id) { mutableStateOf(prompt.quest.nextStep) }
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPostTimerPrompt,
+            title = { Text("Sesión guardada (+${prompt.savedMinutes}m)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "¿Cuál es el próximo paso para ${prompt.quest.title}?",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = nextStepText,
+                        onValueChange = { nextStepText = it },
+                        placeholder = { Text("Ej: Revisar módulo 5...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.updateNextStepFromPostTimer(prompt.quest, nextStepText) }
+                ) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPostTimerPrompt) {
+                    Text("Omitir")
+                }
+            }
+        )
+    }
+
     selectedQuestForDetail?.let { detailItem ->
         val freshItem = (state.activeQuests + state.archivedQuests)
             .find { it.quest.id == detailItem.quest.id } ?: detailItem
@@ -234,7 +306,44 @@ private fun SideQuestsRoot(
             onDismiss = { selectedQuestForDetail = null },
             onUpdate = viewModel::updateQuest,
             onIncrementModule = { delta -> viewModel.incrementModule(freshItem.quest, delta) },
+            onAddSubTask = { title ->
+                viewModel.addSubTask(freshItem.quest.id, title, freshItem.subTasks.size)
+            },
+            onToggleSubTask = { subTask ->
+                viewModel.toggleSubTask(freshItem.quest, subTask, freshItem.subTasks)
+            },
+            onDeleteSubTask = viewModel::deleteSubTask,
+            onDeleteLog = viewModel::deleteLog,
             onDelete = { viewModel.deleteQuest(freshItem.quest) }
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyGoalDialog(
+    currentGoalMinutes: Int,
+    onSelectGoal: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Objetivo diario") },
+        text = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(15, 30, 45, 60, 90).forEach { mins ->
+                    FilterChip(
+                        selected = currentGoalMinutes == mins,
+                        onClick = { onSelectGoal(mins) },
+                        label = { Text(if (mins >= 60) "${mins / 60}h ${if (mins % 60 > 0) "${mins % 60}m" else ""}".trim() else "${mins}m") }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
+            }
+        }
+    )
 }

@@ -163,4 +163,40 @@ class QuestRepositoryTest {
         assertTrue(repository.observeQuestsWithStats().first().isEmpty())
         assertTrue(repository.observeAllLogs().first().isEmpty())
     }
+
+    @Test
+    fun `deleteLog undoes logged minutes`() = runTest {
+        val id = repository.insertQuest(QuestEntity(title = "Undo Test", type = QuestType.PROJECT))
+        val logId = repository.logSession(id, 15)!!
+
+        assertEquals(15, repository.observeQuestsWithStats().first().first().totalMinutes)
+
+        repository.deleteLog(logId)
+        assertEquals(0, repository.observeQuestsWithStats().first().first().totalMinutes)
+    }
+
+    @Test
+    fun `subTasks can be added toggled and restored in backup`() = runTest {
+        val id = repository.insertQuest(QuestEntity(title = "Checklist Quest", type = QuestType.PROJECT))
+        repository.addSubTask(id, "Paso 1", 0)
+        repository.addSubTask(id, "Paso 2", 1)
+
+        var stats = repository.observeQuestsWithStats().first().first()
+        assertEquals(2, stats.subTasks.size)
+        assertFalse(stats.subTasks[0].isDone)
+
+        repository.toggleSubTask(stats.subTasks[0])
+        stats = repository.observeQuestsWithStats().first().first()
+        assertTrue(stats.subTasks[0].isDone)
+
+        val backup = repository.exportBackupJson()
+        dao.clearAllSubTasks()
+        dao.clearAllQuests()
+
+        val result = repository.importBackupJson(backup)
+        assertTrue(result.isSuccess)
+        val restored = repository.observeQuestsWithStats().first().first()
+        assertEquals(2, restored.subTasks.size)
+        assertTrue(restored.subTasks[0].isDone)
+    }
 }

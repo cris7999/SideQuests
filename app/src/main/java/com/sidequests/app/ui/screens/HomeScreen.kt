@@ -2,6 +2,7 @@ package com.sidequests.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.sidequests.app.data.model.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.timer.ActiveTimerState
@@ -49,6 +51,7 @@ import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 fun HomeScreen(
     state: SideQuestsUiState,
     onSelectGap: (Int?) -> Unit,
+    onSelectEnergy: (EnergyLevel?) -> Unit = {},
     onPickRandom: () -> Unit,
     onQuickLog: (QuestEntity, Int) -> Unit,
     onStartTimer: (QuestEntity) -> Unit,
@@ -59,6 +62,7 @@ fun HomeScreen(
     onSeedSamples: () -> Unit,
     onOpenAddSheet: () -> Unit,
     onOpenThemePicker: () -> Unit = {},
+    onEditDailyGoal: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -87,40 +91,53 @@ fun HomeScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
+                val streakText = if (state.currentStreakDays > 0) {
+                    " · ${state.currentStreakDays}d racha"
+                } else {
+                    ""
+                }
                 Text(
-                    text = "Esta semana rescataste ${formatMinutes(state.weeklyRescuedMinutes)}",
+                    text = "Esta semana rescataste ${formatMinutes(state.weeklyRescuedMinutes)}$streakText",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                val dailyProgress = (state.todayRescuedMinutes.toFloat() / state.dailyGoalMinutes.toFloat())
+                val dailyProgress = (state.todayRescuedMinutes.toFloat() / state.dailyGoalMinutes.coerceAtLeast(1).toFloat())
                     .coerceIn(0f, 1f)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Hoy: ${state.todayRescuedMinutes}m / ${state.dailyGoalMinutes}m",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "${(dailyProgress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                LinearProgressIndicator(
-                    progress = { dailyProgress },
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onEditDailyGoal)
+                        .padding(vertical = 2.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Hoy: ${state.todayRescuedMinutes}m / ${state.dailyGoalMinutes}m",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${(dailyProgress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { dailyProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
             }
         }
 
@@ -172,6 +189,16 @@ fun HomeScreen(
                             selected = state.selectedGapMinutes == mins,
                             onClick = { onSelectGap(mins) },
                             label = { Text(label) }
+                        )
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(EnergyLevel.entries) { level ->
+                        FilterChip(
+                            selected = state.selectedEnergy == level,
+                            onClick = { onSelectEnergy(level) },
+                            label = { Text(level.label) }
                         )
                     }
                 }

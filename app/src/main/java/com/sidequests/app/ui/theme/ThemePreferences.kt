@@ -11,9 +11,18 @@ class ThemePreferences(context: Context) {
     private val _selectedTheme = MutableStateFlow(loadInitialTheme())
     val selectedTheme: StateFlow<AppThemeId> = _selectedTheme.asStateFlow()
 
+    private val _dailyGoalMinutes = MutableStateFlow(loadDailyGoal())
+    val dailyGoalMinutes: StateFlow<Int> = _dailyGoalMinutes.asStateFlow()
+
     fun setTheme(themeId: AppThemeId) {
         _selectedTheme.value = themeId
         prefs.edit().putString(KEY_THEME_ID, themeId.name).apply()
+    }
+
+    fun setDailyGoalMinutes(minutes: Int) {
+        val clamped = minutes.coerceIn(10, 480)
+        _dailyGoalMinutes.value = clamped
+        prefs.edit().putInt(KEY_DAILY_GOAL_MINUTES, clamped).apply()
     }
 
     private fun loadInitialTheme(): AppThemeId {
@@ -21,8 +30,14 @@ class ThemePreferences(context: Context) {
         return AppThemeId.entries.find { it.name == savedName } ?: AppThemeId.OBSIDIAN_INDIGO
     }
 
+    private fun loadDailyGoal(): Int {
+        return prefs.getInt(KEY_DAILY_GOAL_MINUTES, DEFAULT_DAILY_GOAL).coerceIn(10, 480)
+    }
+
     companion object {
         private const val PREFS_NAME = "sidequests_theme_prefs"
         private const val KEY_THEME_ID = "selected_theme_id"
+        private const val KEY_DAILY_GOAL_MINUTES = "daily_goal_minutes"
+        private const val DEFAULT_DAILY_GOAL = 45
     }
 }

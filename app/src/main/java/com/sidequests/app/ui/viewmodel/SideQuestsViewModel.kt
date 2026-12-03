@@ -8,6 +8,8 @@ import com.sidequests.app.data.model.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.data.model.SessionLogEntity
+import com.sidequests.app.data.model.SubTaskEntity
 import com.sidequests.app.timer.ActiveTimerState
 import com.sidequests.app.ui.theme.AppThemeId
 import com.sidequests.app.widget.SideQuestsWidget
@@ -17,12 +19,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
 data class DailyBarPoint(
     val label: String,
@@ -36,6 +40,16 @@ data class CategoryXp(
     val progressToNext: Float
 )
 
+data class UiEvent(
+    val message: String,
+    val undoLogId: Long? = null
+)
+
+data class PostTimerPrompt(
+    val quest: QuestEntity,
+    val savedMinutes: Int
+)
+
 data class SideQuestsUiState(
     val activeQuests: List<QuestWithStats> = emptyList(),
     val filteredHomeQuests: List<QuestWithStats> = emptyList(),
@@ -46,6 +60,7 @@ data class SideQuestsUiState(
     val weeklyRescuedMinutes: Int = 0,
     val todayRescuedMinutes: Int = 0,
     val dailyGoalMinutes: Int = 45,
+    val currentStreakDays: Int = 0,
     val last7DaysChart: List<DailyBarPoint> = emptyList(),
     val categoryXp: List<CategoryXp> = emptyList(),
     val activeTimer: ActiveTimerState? = null
@@ -60,23 +75,23 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
 
     val selectedTheme: StateFlow<AppThemeId> = themePreferences.selectedTheme
 
-    fun selectTheme(themeId: AppThemeId) {
-        themePreferences.setTheme(themeId)
-    }
-
     private val selectedGapMinutes = MutableStateFlow<Int?>(null)
     private val selectedEnergy = MutableStateFlow<EnergyLevel?>(null)
     private val pickedQuestId = MutableStateFlow<Long?>(null)
 
-    private val _events = MutableSharedFlow<String>()
+    private val _postTimerPrompt = MutableStateFlow<PostTimerPrompt?>(null)
+    val postTimerPrompt: StateFlow<PostTimerPrompt?> = _postTimerPrompt.asStateFlow()
+
+    private val _events = MutableSharedFlow<UiEvent>()
     val events = _events.asSharedFlow()
 
     private val filterState = combine(
         selectedGapMinutes,
         selectedEnergy,
-        pickedQuestId
-    ) { gap, energy, picked ->
-        Triple(gap, energy, picked)
+        pickedQuestId,
+        themePreferences.dailyGoalMinutes
+    ) { gap, energy, picked, goal ->
+        FilterAndGoal(gap, energy, picked, goal)
     }
 
     val uiState: StateFlow<SideQuestsUiState> = combine(
@@ -84,13 +99,13 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
         repository.observeAllLogs(),
         filterState,
         timerManager.state
-    ) { quests, logs, (gap, energy, picked), timer ->
+    ) { quests, logs, fg, timer ->
         val active = quests.filter { !it.quest.isArchived }
         val archived = quests.filter { it.quest.isArchived }
 
         val filtered = active.filter { item ->
-            val matchesGap = gap == null || item.quest.estimatedMinutes <= gap
-            val matchesEnergy = energy == null || item.quest.energyLevel == energy
+            val matchesGap = fg.gap == null || item.quest.estimatedMinutes <= fg.gap
+            val matchesEnergy = fg.energy == null || item.quest.energyLevel == fg.energy
             matchesGap && matchesEnergy
         }
 
@@ -128,11 +143,13 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
             activeQuests = active,
             filteredHomeQuests = filtered,
             archivedQuests = archived,
-            selectedGapMinutes = gap,
-            selectedEnergy = energy,
-            pickedQuestId = picked,
+            selectedGapMinutes = fg.gap,
+            selectedEnergy = fg.energy,
+            pickedQuestId = fg.picked,
             weeklyRescuedMinutes = weeklyMinutes,
             todayRescuedMinutes = todayMinutes,
+            dailyGoalMinutes = fg.dailyGoalMinutes,
+            currentStreakDays = computeStreakDays(logs, today, zone),
             last7DaysChart = last7Days,
             categoryXp = xpByCat,
             activeTimer = timer
@@ -142,6 +159,14 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SideQuestsUiState()
     )
+
+    fun selectTheme(themeId: AppThemeId) {
+        themePreferences.setTheme(themeId)
+    }
+
+    fun setDailyGoalMinutes(minutes: Int) {
+        themePreferences.setDailyGoalMinutes(minutes)
+    }
 
     fun selectGap(minutes: Int?) {
         selectedGapMinutes.value = if (selectedGapMinutes.value == minutes) null else minutes
@@ -156,21 +181,36 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
     fun pickRandomForGap() {
         val candidates = uiState.value.filteredHomeQuests
         if (candidates.isEmpty()) {
-            viewModelScope.launch { _events.emit("No hay SideQuests para ese filtro") }
+            viewModelScope.launch { _events.emit(UiEvent("No hay SideQuests para ese filtro")) }
             return
         }
         val chosen = candidates.random()
         pickedQuestId.value = chosen.quest.id
         viewModelScope.launch {
-            _events.emit("Sugerida: ${chosen.quest.title}")
+            _events.emit(UiEvent("Sugerida: ${chosen.quest.title}"))
         }
     }
 
     fun quickLog(quest: QuestEntity, minutes: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.logSession(quest.id, minutes)
+            val logId = repository.logSession(quest.id, minutes)
             SideQuestsWidget.refreshAll(app)
-            _events.emit("+$minutes min en ${quest.title}")
+            _events.emit(UiEvent("+$minutes min en ${quest.title}", undoLogId = logId))
+        }
+    }
+
+    fun undoLog(logId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.deleteLog(logId)
+            SideQuestsWidget.refreshAll(app)
+            _events.emit(UiEvent("Registro deshecho"))
+        }
+    }
+
+    fun deleteLog(logId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.deleteLog(logId)
+            SideQuestsWidget.refreshAll(app)
         }
     }
 
@@ -183,13 +223,36 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun stopAndSaveTimer() {
+        val current = timerManager.state.value ?: return
+        val savedMinutes = (current.elapsedSeconds / 60.0).roundToInt().coerceAtLeast(1)
         timerManager.stopAndSave()
-        viewModelScope.launch { _events.emit("Sesión guardada") }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val quest = repository.getQuestById(current.questId)
+            if (quest != null && quest.type != QuestType.HABIT) {
+                _postTimerPrompt.value = PostTimerPrompt(quest = quest, savedMinutes = savedMinutes)
+            } else {
+                _events.emit(UiEvent("Sesión guardada (+${savedMinutes}m)"))
+            }
+        }
+    }
+
+    fun updateNextStepFromPostTimer(quest: QuestEntity, nextStep: String) {
+        _postTimerPrompt.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.updateQuest(quest.copy(nextStep = nextStep.trim()))
+            SideQuestsWidget.refreshAll(app)
+            _events.emit(UiEvent("Próximo paso actualizado"))
+        }
+    }
+
+    fun dismissPostTimerPrompt() {
+        _postTimerPrompt.value = null
     }
 
     fun discardTimer() {
         timerManager.discard()
-        viewModelScope.launch { _events.emit("Sesión descartada") }
+        viewModelScope.launch { _events.emit(UiEvent("Sesión descartada")) }
     }
 
     fun createQuest(
@@ -241,6 +304,34 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
         updateQuest(quest.copy(completedModules = next))
     }
 
+    fun addSubTask(questId: Long, title: String, orderIndex: Int) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.addSubTask(questId, clean, orderIndex)
+        }
+    }
+
+    fun toggleSubTask(quest: QuestEntity, subTask: SubTaskEntity, allSubTasks: List<SubTaskEntity>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.toggleSubTask(subTask)
+            val becomingDone = !subTask.isDone
+            if (becomingDone && quest.type != QuestType.HABIT) {
+                val nextUndone = allSubTasks.firstOrNull { it.id != subTask.id && !it.isDone }
+                if (nextUndone != null) {
+                    repository.updateQuest(quest.copy(nextStep = nextUndone.title))
+                    SideQuestsWidget.refreshAll(app)
+                }
+            }
+        }
+    }
+
+    fun deleteSubTask(subTask: SubTaskEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.deleteSubTask(subTask)
+        }
+    }
+
     fun deleteQuest(quest: QuestEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteQuest(quest)
@@ -252,7 +343,7 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch(Dispatchers.IO) {
             repository.seedSampleQuests()
             SideQuestsWidget.refreshAll(app)
-            _events.emit("Ejemplos añadidos")
+            _events.emit(UiEvent("Ejemplos añadidos"))
         }
     }
 
@@ -268,10 +359,43 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
             val result = repository.importBackupJson(rawJson)
             result.onSuccess { count ->
                 SideQuestsWidget.refreshAll(app)
-                _events.emit("Importadas $count SideQuests")
+                _events.emit(UiEvent("Importadas $count SideQuests"))
             }.onFailure {
-                _events.emit("Archivo JSON no válido")
+                _events.emit(UiEvent("Archivo JSON no válido"))
             }
+        }
+    }
+
+    private data class FilterAndGoal(
+        val gap: Int?,
+        val energy: EnergyLevel?,
+        val picked: Long?,
+        val dailyGoalMinutes: Int
+    )
+
+    companion object {
+        fun computeStreakDays(
+            logs: List<SessionLogEntity>,
+            today: LocalDate,
+            zone: ZoneId
+        ): Int {
+            if (logs.isEmpty()) return 0
+            val activeDates = logs
+                .map { Instant.ofEpochMilli(it.timestampMillis).atZone(zone).toLocalDate() }
+                .toSet()
+
+            var cursor = when {
+                today in activeDates -> today
+                today.minusDays(1) in activeDates -> today.minusDays(1)
+                else -> return 0
+            }
+
+            var streak = 0
+            while (cursor in activeDates) {
+                streak++
+                cursor = cursor.minusDays(1)
+            }
+            return streak
         }
     }
 }

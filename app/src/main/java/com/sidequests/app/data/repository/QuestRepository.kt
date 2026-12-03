@@ -7,6 +7,7 @@ import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.data.model.SessionLogEntity
+import com.sidequests.app.data.model.SubTaskEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.encodeToString
@@ -25,7 +26,11 @@ class QuestRepository(private val dao: QuestDao) {
     }
 
     fun observeQuestsWithStats(): Flow<List<QuestWithStats>> {
-        return combine(dao.observeAllQuests(), dao.observeAllLogs()) { quests, logs ->
+        return combine(
+            dao.observeAllQuests(),
+            dao.observeAllLogs(),
+            dao.observeAllSubTasks()
+        ) { quests, logs, subTasks ->
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
             val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -33,6 +38,7 @@ class QuestRepository(private val dao: QuestDao) {
             val todayStartMillis = today.atStartOfDay(zone).toInstant().toEpochMilli()
 
             val logsByQuest = logs.groupBy { it.questId }
+            val subTasksByQuest = subTasks.groupBy { it.questId }
 
             quests.map { quest ->
                 val qLogs = logsByQuest[quest.id].orEmpty()
@@ -53,7 +59,9 @@ class QuestRepository(private val dao: QuestDao) {
                     weekMinutes = weekMinutes,
                     weekDaysCount = weekDaysCount,
                     todayMinutes = todayMinutes,
-                    isDoneToday = todayMinutes > 0
+                    isDoneToday = todayMinutes > 0,
+                    subTasks = subTasksByQuest[quest.id].orEmpty(),
+                    recentLogs = qLogs.take(5)
                 )
             }
         }
@@ -71,9 +79,9 @@ class QuestRepository(private val dao: QuestDao) {
 
     suspend fun deleteQuest(quest: QuestEntity) = dao.deleteQuest(quest)
 
-    suspend fun logSession(questId: Long, minutes: Int, note: String = "") {
-        if (minutes <= 0) return
-        dao.insertLog(
+    suspend fun logSession(questId: Long, minutes: Int, note: String = ""): Long? {
+        if (minutes <= 0) return null
+        return dao.insertLog(
             SessionLogEntity(
                 questId = questId,
                 minutes = minutes,
@@ -81,6 +89,22 @@ class QuestRepository(private val dao: QuestDao) {
                 note = note
             )
         )
+    }
+
+    suspend fun deleteLog(logId: Long) = dao.deleteLogById(logId)
+
+    suspend fun addSubTask(questId: Long, title: String, orderIndex: Int = 0): Long {
+        return dao.insertSubTask(
+            SubTaskEntity(questId = questId, title = title.trim(), isDone = false, orderIndex = orderIndex)
+        )
+    }
+
+    suspend fun toggleSubTask(subTask: SubTaskEntity) {
+        dao.updateSubTask(subTask.copy(isDone = !subTask.isDone))
+    }
+
+    suspend fun deleteSubTask(subTask: SubTaskEntity) {
+        dao.deleteSubTask(subTask)
     }
 
     suspend fun seedSampleQuests() {
@@ -125,7 +149,8 @@ class QuestRepository(private val dao: QuestDao) {
     suspend fun exportBackupJson(): String {
         val payload = BackupPayload(
             quests = dao.getAllQuestsOnce(),
-            logs = dao.getAllLogsOnce()
+            logs = dao.getAllLogsOnce(),
+            subTasks = dao.getAllSubTasksOnce()
         )
         return json.encodeToString(payload)
     }
@@ -133,7 +158,7 @@ class QuestRepository(private val dao: QuestDao) {
     suspend fun importBackupJson(rawJson: String): Result<Int> {
         return runCatching {
             val payload = json.decodeFromString<BackupPayload>(rawJson)
-            dao.replaceAllData(payload.quests, payload.logs)
+            dao.replaceAllData(payload.quests, payload.logs, payload.subTasks)
             payload.quests.size
         }
     }

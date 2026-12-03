@@ -13,7 +13,10 @@ import com.sidequests.app.data.model.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.data.model.SessionLogEntity
+import com.sidequests.app.data.model.SubTaskEntity
 import com.sidequests.app.timer.ActiveTimerState
+import com.sidequests.app.ui.components.QuestDetailSheet
 import com.sidequests.app.ui.components.QuickAddQuestSheet
 import com.sidequests.app.ui.components.ThemePickerSheet
 import com.sidequests.app.ui.screens.HomeScreen
@@ -279,5 +282,72 @@ class SideQuestsUiFunctionalTest {
         composeRule.onNodeWithText("Pastel Matcha").performClick()
 
         assertEquals(AppThemeId.PASTEL_MATCHA, chosen)
+    }
+
+    @Test
+    fun homeScreen_energyChipAndStreak_workCorrectly() {
+        var chosenEnergy: EnergyLevel? = null
+        val project = sampleProject()
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                HomeScreen(
+                    state = SideQuestsUiState(
+                        activeQuests = listOf(project),
+                        filteredHomeQuests = listOf(project),
+                        weeklyRescuedMinutes = 45,
+                        currentStreakDays = 4
+                    ),
+                    onSelectGap = {},
+                    onSelectEnergy = { chosenEnergy = it },
+                    onPickRandom = {},
+                    onQuickLog = { _, _ -> },
+                    onStartTimer = {},
+                    onToggleTimerPause = {},
+                    onStopAndSaveTimer = {},
+                    onDiscardTimer = {},
+                    onQuestClick = {},
+                    onSeedSamples = {},
+                    onOpenAddSheet = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Esta semana rescataste 45m · 4d racha").assertIsDisplayed()
+        composeRule.onNodeWithText("Deep Work").performClick()
+        assertEquals(EnergyLevel.HIGH, chosenEnergy)
+    }
+
+    @Test
+    fun questDetailSheet_displaysSubTasksAndRecentLogs() {
+        var addedSubTask = ""
+        var deletedLogId: Long? = null
+        val item = sampleProject().copy(
+            subTasks = listOf(SubTaskEntity(id = 10L, questId = 1L, title = "Subir a GitHub", isDone = false)),
+            recentLogs = listOf(SessionLogEntity(id = 20L, questId = 1L, minutes = 15))
+        )
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                QuestDetailSheet(
+                    item = item,
+                    onDismiss = {},
+                    onUpdate = {},
+                    onIncrementModule = {},
+                    onAddSubTask = { addedSubTask = it },
+                    onToggleSubTask = {},
+                    onDeleteSubTask = {},
+                    onDeleteLog = { deletedLogId = it },
+                    onDelete = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Mini-checklist").assertIsDisplayed()
+        composeRule.onNodeWithText("Subir a GitHub").assertIsDisplayed()
+        composeRule.onNodeWithText("Últimas sesiones").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Borrar sesión").performClick()
+        assertEquals(20L, deletedLogId)
     }
 }
