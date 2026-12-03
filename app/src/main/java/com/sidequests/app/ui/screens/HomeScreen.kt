@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
@@ -57,6 +58,7 @@ fun HomeScreen(
     onQuestClick: (QuestWithStats) -> Unit,
     onSeedSamples: () -> Unit,
     onOpenAddSheet: () -> Unit,
+    onOpenThemePicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -66,11 +68,24 @@ fun HomeScreen(
     ) {
         item {
             Column {
-                Text(
-                    text = "SideQuests",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "SideQuests",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    IconButton(onClick = onOpenThemePicker) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = "Cambiar tema",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Esta semana rescataste ${formatMinutes(state.weeklyRescuedMinutes)}",

@@ -25,12 +25,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.sidequests.app.ui.theme.AppThemeId
 import com.sidequests.app.ui.viewmodel.DailyBarPoint
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
 @Composable
 fun ProgressScreen(
     state: SideQuestsUiState,
+    selectedTheme: AppThemeId = AppThemeId.OBSIDIAN_INDIGO,
+    onOpenThemePicker: () -> Unit = {},
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     modifier: Modifier = Modifier
@@ -127,6 +130,39 @@ fun ProgressScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Tema y colores",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = selectedTheme.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenThemePicker,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Cambiar")
                     }
                 }
             }

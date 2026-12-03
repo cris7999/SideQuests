@@ -15,9 +15,11 @@ import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.timer.ActiveTimerState
 import com.sidequests.app.ui.components.QuickAddQuestSheet
+import com.sidequests.app.ui.components.ThemePickerSheet
 import com.sidequests.app.ui.screens.HomeScreen
 import com.sidequests.app.ui.screens.ProgressScreen
 import com.sidequests.app.ui.screens.QuestsScreen
+import com.sidequests.app.ui.theme.AppThemeId
 import com.sidequests.app.ui.theme.SideQuestsTheme
 import com.sidequests.app.ui.viewmodel.CategoryXp
 import com.sidequests.app.ui.viewmodel.DailyBarPoint
@@ -255,5 +257,27 @@ class SideQuestsUiFunctionalTest {
 
         assertEquals("Docker Mastery", createdTitle)
         assertEquals(QuestType.CERTIFICATION, createdType)
+    }
+
+    @Test
+    fun themePickerSheet_displaysDiverseThemesAndSelectsTheme() {
+        var chosen: AppThemeId? = null
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                ThemePickerSheet(
+                    selectedTheme = AppThemeId.OBSIDIAN_INDIGO,
+                    onSelectTheme = { chosen = it },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Espresso").assertIsDisplayed()
+        composeRule.onNodeWithText("Latte Arena").assertIsDisplayed()
+        composeRule.onNodeWithText("Pastel Lavanda").assertIsDisplayed()
+        composeRule.onNodeWithText("Pastel Matcha").performClick()
+
+        assertEquals(AppThemeId.PASTEL_MATCHA, chosen)
     }
 }

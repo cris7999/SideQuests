@@ -43,6 +43,7 @@ import androidx.navigation.compose.rememberNavController
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.ui.components.QuestDetailSheet
 import com.sidequests.app.ui.components.QuickAddQuestSheet
+import com.sidequests.app.ui.components.ThemePickerSheet
 import com.sidequests.app.ui.screens.HomeScreen
 import com.sidequests.app.ui.screens.ProgressScreen
 import com.sidequests.app.ui.screens.QuestsScreen
@@ -64,8 +65,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SideQuestsTheme {
-                SideQuestsRoot()
+            val viewModel: SideQuestsViewModel = viewModel()
+            val selectedTheme by viewModel.selectedTheme.collectAsState()
+            SideQuestsTheme(appTheme = selectedTheme) {
+                SideQuestsRoot(viewModel = viewModel)
             }
         }
     }
@@ -77,12 +80,14 @@ private fun SideQuestsRoot(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
+    val selectedTheme by viewModel.selectedTheme.collectAsState()
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddSheet by remember { mutableStateOf(false) }
+    var showThemePicker by remember { mutableStateOf(false) }
     var selectedQuestForDetail by remember { mutableStateOf<QuestWithStats?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -182,7 +187,8 @@ private fun SideQuestsRoot(
                     onDiscardTimer = viewModel::discardTimer,
                     onQuestClick = { selectedQuestForDetail = it },
                     onSeedSamples = viewModel::seedSamples,
-                    onOpenAddSheet = { showAddSheet = true }
+                    onOpenAddSheet = { showAddSheet = true },
+                    onOpenThemePicker = { showThemePicker = true }
                 )
             }
             composable(TopDestination.QUESTS.route) {
@@ -196,6 +202,8 @@ private fun SideQuestsRoot(
             composable(TopDestination.PROGRESS.route) {
                 ProgressScreen(
                     state = state,
+                    selectedTheme = selectedTheme,
+                    onOpenThemePicker = { showThemePicker = true },
                     onExportBackup = { exportLauncher.launch("sidequests-backup.json") },
                     onImportBackup = { importLauncher.launch(arrayOf("application/json")) }
                 )
@@ -207,6 +215,14 @@ private fun SideQuestsRoot(
         QuickAddQuestSheet(
             onDismiss = { showAddSheet = false },
             onCreate = viewModel::createQuest
+        )
+    }
+
+    if (showThemePicker) {
+        ThemePickerSheet(
+            selectedTheme = selectedTheme,
+            onSelectTheme = { viewModel.selectTheme(it) },
+            onDismiss = { showThemePicker = false }
         )
     }
 

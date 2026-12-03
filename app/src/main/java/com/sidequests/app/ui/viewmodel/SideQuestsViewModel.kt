@@ -9,6 +9,7 @@ import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.timer.ActiveTimerState
+import com.sidequests.app.ui.theme.AppThemeId
 import com.sidequests.app.widget.SideQuestsWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -55,6 +56,13 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
     private val app = application as SideQuestsApp
     private val repository = app.repository
     private val timerManager = app.timerManager
+    private val themePreferences = app.themePreferences
+
+    val selectedTheme: StateFlow<AppThemeId> = themePreferences.selectedTheme
+
+    fun selectTheme(themeId: AppThemeId) {
+        themePreferences.setTheme(themeId)
+    }
 
     private val selectedGapMinutes = MutableStateFlow<Int?>(null)
     private val selectedEnergy = MutableStateFlow<EnergyLevel?>(null)
