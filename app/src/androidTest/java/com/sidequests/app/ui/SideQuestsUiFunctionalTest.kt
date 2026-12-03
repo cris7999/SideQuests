@@ -192,9 +192,9 @@ class SideQuestsUiFunctionalTest {
         composeRule.onNodeWithText("App SideQuests").assertIsDisplayed()
         composeRule.onNodeWithText("Leer 10 páginas").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Hábitos").performClick()
-        composeRule.onNodeWithText("Leer 10 páginas").assertIsDisplayed()
-        composeRule.onNodeWithText("App SideQuests").assertDoesNotExist()
+        composeRule.onNodeWithText("Proyectos").performClick()
+        composeRule.onNodeWithText("App SideQuests").assertIsDisplayed()
+        composeRule.onNodeWithText("Leer 10 páginas").assertDoesNotExist()
     }
 
     @Test
@@ -207,7 +207,7 @@ class SideQuestsUiFunctionalTest {
                 ProgressScreen(
                     state = SideQuestsUiState(
                         weeklyRescuedMinutes = 90,
-                        todayRescuedMinutes = 30,
+                        todayRescuedMinutes = 45,
                         last7DaysChart = listOf(
                             DailyBarPoint("L", 30),
                             DailyBarPoint("M", 0),
@@ -222,7 +222,7 @@ class SideQuestsUiFunctionalTest {
         }
 
         composeRule.onNodeWithText("1h 30m").assertIsDisplayed()
-        composeRule.onNodeWithText("30m").assertIsDisplayed()
+        composeRule.onNodeWithText("45m").assertIsDisplayed()
         composeRule.onNodeWithText("Nv.2 · 140 XP").assertIsDisplayed()
 
         composeRule.onNodeWithText("Exportar").performClick()
