@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.sidequests.app.data.repository.QuestRepository
 import com.sidequests.app.widget.SideQuestsWidget
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,11 +24,37 @@ data class ActiveTimerState(
     val isRunning: Boolean
 )
 
+interface TimerServiceController {
+    fun startForeground(questTitle: String)
+    fun stopForeground()
+}
+
+class AndroidTimerServiceController(private val appContext: Context) : TimerServiceController {
+    override fun startForeground(questTitle: String) {
+        val intent = Intent(appContext, TimerForegroundService::class.java).apply {
+            action = TimerForegroundService.ACTION_START
+            putExtra(TimerForegroundService.EXTRA_TITLE, questTitle)
+        }
+        ContextCompat.startForegroundService(appContext, intent)
+    }
+
+    override fun stopForeground() {
+        val intent = Intent(appContext, TimerForegroundService::class.java).apply {
+            action = TimerForegroundService.ACTION_STOP
+        }
+        appContext.stopService(intent)
+    }
+}
+
 class TimerManager(
     private val appContext: Context,
-    private val repository: QuestRepository
+    private val repository: QuestRepository,
+    private val serviceController: TimerServiceController = AndroidTimerServiceController(appContext),
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val onRefreshWidget: suspend () -> Unit = { SideQuestsWidget.refreshAll(appContext) }
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
     private var tickerJob: Job? = null
 
     private val _state = MutableStateFlow<ActiveTimerState?>(null)
@@ -42,7 +69,7 @@ class TimerManager(
             isRunning = true
         )
         startTicker()
-        startService(questTitle)
+        serviceController.startForeground(questTitle)
     }
 
     fun togglePause() {
@@ -60,19 +87,19 @@ class TimerManager(
         val current = _state.value ?: return
         tickerJob?.cancel()
         _state.value = null
-        stopService()
+        serviceController.stopForeground()
 
         val minutes = (current.elapsedSeconds / 60.0).roundToInt().coerceAtLeast(1)
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             repository.logSession(current.questId, minutes, note = "Timer")
-            SideQuestsWidget.refreshAll(appContext)
+            onRefreshWidget()
         }
     }
 
     fun discard() {
         tickerJob?.cancel()
         _state.value = null
-        stopService()
+        serviceController.stopForeground()
     }
 
     private fun startTicker() {
@@ -86,20 +113,5 @@ class TimerManager(
                 }
             }
         }
-    }
-
-    private fun startService(questTitle: String) {
-        val intent = Intent(appContext, TimerForegroundService::class.java).apply {
-            action = TimerForegroundService.ACTION_START
-            putExtra(TimerForegroundService.EXTRA_TITLE, questTitle)
-        }
-        ContextCompat.startForegroundService(appContext, intent)
-    }
-
-    private fun stopService() {
-        val intent = Intent(appContext, TimerForegroundService::class.java).apply {
-            action = TimerForegroundService.ACTION_STOP
-        }
-        appContext.stopService(intent)
     }
 }

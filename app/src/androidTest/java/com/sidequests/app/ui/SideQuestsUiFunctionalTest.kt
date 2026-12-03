@@ -1,0 +1,259 @@
+package com.sidequests.app.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.sidequests.app.data.model.EnergyLevel
+import com.sidequests.app.data.model.QuestEntity
+import com.sidequests.app.data.model.QuestType
+import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.timer.ActiveTimerState
+import com.sidequests.app.ui.components.QuickAddQuestSheet
+import com.sidequests.app.ui.screens.HomeScreen
+import com.sidequests.app.ui.screens.ProgressScreen
+import com.sidequests.app.ui.screens.QuestsScreen
+import com.sidequests.app.ui.theme.SideQuestsTheme
+import com.sidequests.app.ui.viewmodel.CategoryXp
+import com.sidequests.app.ui.viewmodel.DailyBarPoint
+import com.sidequests.app.ui.viewmodel.SideQuestsUiState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SideQuestsUiFunctionalTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun sampleProject() = QuestWithStats(
+        quest = QuestEntity(
+            id = 1L,
+            title = "App SideQuests",
+            type = QuestType.PROJECT,
+            category = "Tech",
+            nextStep = "Revisar tests",
+            estimatedMinutes = 20
+        ),
+        totalMinutes = 120,
+        weekMinutes = 45,
+        weekDaysCount = 2,
+        todayMinutes = 15,
+        isDoneToday = true
+    )
+
+    private fun sampleHabit() = QuestWithStats(
+        quest = QuestEntity(
+            id = 2L,
+            title = "Leer 10 páginas",
+            type = QuestType.HABIT,
+            category = "Hábitos",
+            estimatedMinutes = 10,
+            weeklyGoalDays = 4
+        ),
+        totalMinutes = 50,
+        weekMinutes = 20,
+        weekDaysCount = 2,
+        todayMinutes = 0,
+        isDoneToday = false
+    )
+
+    @Test
+    fun homeScreen_emptyState_triggersSeedSamples() {
+        var seeded = false
+        composeRule.setContent {
+            SideQuestsTheme {
+                HomeScreen(
+                    state = SideQuestsUiState(),
+                    onSelectGap = {},
+                    onPickRandom = {},
+                    onQuickLog = { _, _ -> },
+                    onStartTimer = {},
+                    onToggleTimerPause = {},
+                    onStopAndSaveTimer = {},
+                    onDiscardTimer = {},
+                    onQuestClick = {},
+                    onSeedSamples = { seeded = true },
+                    onOpenAddSheet = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Empieza a aprovechar tus huecos").assertIsDisplayed()
+        composeRule.onNodeWithText("Cargar ejemplos").performClick()
+        assertTrue(seeded)
+    }
+
+    @Test
+    fun homeScreen_quickLogAndGapChips_triggerCallbacks() {
+        var loggedMinutes = 0
+        var selectedGap: Int? = null
+        var timerStartedFor: Long? = null
+        val project = sampleProject()
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                HomeScreen(
+                    state = SideQuestsUiState(
+                        activeQuests = listOf(project),
+                        filteredHomeQuests = listOf(project),
+                        weeklyRescuedMinutes = 75,
+                        todayRescuedMinutes = 15
+                    ),
+                    onSelectGap = { selectedGap = it },
+                    onPickRandom = {},
+                    onQuickLog = { _, mins -> loggedMinutes = mins },
+                    onStartTimer = { timerStartedFor = it.id },
+                    onToggleTimerPause = {},
+                    onStopAndSaveTimer = {},
+                    onDiscardTimer = {},
+                    onQuestClick = {},
+                    onSeedSamples = {},
+                    onOpenAddSheet = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Esta semana rescataste 1h 15m").assertIsDisplayed()
+        composeRule.onNodeWithText("10m").performClick()
+        assertEquals(10, selectedGap)
+
+        composeRule.onNodeWithText("+15m").performClick()
+        assertEquals(15, loggedMinutes)
+
+        composeRule.onNodeWithContentDescription("Iniciar timer").performClick()
+        assertEquals(1L, timerStartedFor)
+    }
+
+    @Test
+    fun homeScreen_activeTimerBanner_displaysTimeAndSaveAction() {
+        var saved = false
+        var discarded = false
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                HomeScreen(
+                    state = SideQuestsUiState(
+                        activeTimer = ActiveTimerState(
+                            questId = 1L,
+                            questTitle = "Estudio AWS",
+                            elapsedSeconds = 65L,
+                            isRunning = true
+                        )
+                    ),
+                    onSelectGap = {},
+                    onPickRandom = {},
+                    onQuickLog = { _, _ -> },
+                    onStartTimer = {},
+                    onToggleTimerPause = {},
+                    onStopAndSaveTimer = { saved = true },
+                    onDiscardTimer = { discarded = true },
+                    onQuestClick = {},
+                    onSeedSamples = {},
+                    onOpenAddSheet = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Estudio AWS").assertIsDisplayed()
+        composeRule.onNodeWithText("01:05").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Guardar sesión").performClick()
+        assertTrue(saved)
+        composeRule.onNodeWithContentDescription("Descartar").performClick()
+        assertTrue(discarded)
+    }
+
+    @Test
+    fun questsScreen_filtersByType() {
+        val project = sampleProject()
+        val habit = sampleHabit()
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                QuestsScreen(
+                    state = SideQuestsUiState(
+                        activeQuests = listOf(project, habit)
+                    ),
+                    onQuickLog = { _, _ -> },
+                    onStartTimer = {},
+                    onQuestClick = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("App SideQuests").assertIsDisplayed()
+        composeRule.onNodeWithText("Leer 10 páginas").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Hábitos").performClick()
+        composeRule.onNodeWithText("Leer 10 páginas").assertIsDisplayed()
+        composeRule.onNodeWithText("App SideQuests").assertDoesNotExist()
+    }
+
+    @Test
+    fun progressScreen_displaysStatsChartXpAndBackupButtons() {
+        var exported = false
+        var imported = false
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                ProgressScreen(
+                    state = SideQuestsUiState(
+                        weeklyRescuedMinutes = 90,
+                        todayRescuedMinutes = 30,
+                        last7DaysChart = listOf(
+                            DailyBarPoint("L", 30),
+                            DailyBarPoint("M", 0),
+                            DailyBarPoint("X", 60)
+                        ),
+                        categoryXp = listOf(CategoryXp("Tech", xp = 140, level = 2, progressToNext = 0.2f))
+                    ),
+                    onExportBackup = { exported = true },
+                    onImportBackup = { imported = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("1h 30m").assertIsDisplayed()
+        composeRule.onNodeWithText("30m").assertIsDisplayed()
+        composeRule.onNodeWithText("Nv.2 · 140 XP").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Exportar").performClick()
+        assertTrue(exported)
+        composeRule.onNodeWithText("Importar").performClick()
+        assertTrue(imported)
+    }
+
+    @Test
+    fun quickAddQuestSheet_validatesTitleAndCreatesQuest() {
+        var createdTitle = ""
+        var createdType: QuestType? = null
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                QuickAddQuestSheet(
+                    onDismiss = {},
+                    onCreate = { title, type, _, _, _, _, _, _, _, _ ->
+                        createdTitle = title
+                        createdType = type
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Crear SideQuest").assertIsNotEnabled()
+        composeRule.onNodeWithText("Nombre").performTextInput("Docker Mastery")
+        composeRule.onNodeWithText("Certificación").performClick()
+        composeRule.onNodeWithText("Crear SideQuest").assertIsEnabled().performClick()
+
+        assertEquals("Docker Mastery", createdTitle)
+        assertEquals(QuestType.CERTIFICATION, createdType)
+    }
+}
