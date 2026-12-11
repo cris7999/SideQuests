@@ -1,7 +1,6 @@
 package com.sidequests.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
@@ -25,15 +25,10 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -44,6 +39,9 @@ import com.sidequests.app.data.model.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.timer.ActiveTimerState
+import com.sidequests.app.ui.components.GlassBadge
+import com.sidequests.app.ui.components.GlassButton
+import com.sidequests.app.ui.components.GlassCard
 import com.sidequests.app.ui.components.QuestCard
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
@@ -67,11 +65,11 @@ fun HomeScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -80,14 +78,30 @@ fun HomeScreen(
                     Text(
                         text = "SideQuests",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    IconButton(onClick = onOpenThemePicker) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = "Cambiar tema",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (state.currentStreakDays > 0) {
+                            GlassBadge(
+                                text = "${state.currentStreakDays}d racha",
+                                tinted = true
+                            )
+                        }
+                        GlassButton(
+                            onClick = onOpenThemePicker,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = "Cambiar tema",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -135,7 +149,7 @@ fun HomeScreen(
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp)),
                         color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                     )
                 }
             }
@@ -166,40 +180,69 @@ fun HomeScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    FilledTonalButton(
+                    GlassButton(
                         onClick = onPickRandom,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
+                        tinted = true,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Casino,
                             contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Elige por mí", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            text = "Elige por mí",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val gaps = listOf(10 to "10m", 20 to "20m", 45 to "45m", 60 to "+1h")
                     items(gaps) { (mins, label) ->
-                        FilterChip(
-                            selected = state.selectedGapMinutes == mins,
+                        val isSelected = state.selectedGapMinutes == mins
+                        GlassButton(
                             onClick = { onSelectGap(mins) },
-                            label = { Text(label) }
-                        )
+                            tinted = isSelected,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(EnergyLevel.entries) { level ->
-                        FilterChip(
-                            selected = state.selectedEnergy == level,
+                        val isSelected = state.selectedEnergy == level
+                        GlassButton(
                             onClick = { onSelectEnergy(level) },
-                            label = { Text(level.label) }
-                        )
+                            tinted = isSelected,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = level.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -214,18 +257,10 @@ fun HomeScreen(
             }
         } else if (state.filteredHomeQuests.isEmpty()) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Ninguna SideQuest encaja en ${state.selectedGapMinutes}m",
+                            text = "Ninguna SideQuest encaja en este filtro",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
@@ -233,8 +268,14 @@ fun HomeScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedButton(onClick = { onSelectGap(state.selectedGapMinutes) }) {
-                            Text("Ver todas")
+                        GlassButton(
+                            onClick = {
+                                if (state.selectedGapMinutes != null) onSelectGap(state.selectedGapMinutes)
+                                if (state.selectedEnergy != null) onSelectEnergy(state.selectedEnergy)
+                            },
+                            tinted = true
+                        ) {
+                            Text("Ver todas", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -251,8 +292,6 @@ fun HomeScreen(
                 )
             }
         }
-
-        item { Spacer(modifier = Modifier.height(72.dp)) }
     }
 }
 
@@ -263,46 +302,46 @@ private fun ActiveTimerBanner(
     onStopAndSave: () -> Unit,
     onDiscard: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.fillMaxWidth()
+    GlassCard(
+        isHighlighted = true,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = timer.questTitle,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = formatSeconds(timer.elapsedSeconds),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             IconButton(onClick = onTogglePause) {
                 Icon(
                     imageVector = if (timer.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (timer.isRunning) "Pausar" else "Reanudar",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
             }
             IconButton(onClick = onStopAndSave) {
                 Icon(
                     imageVector = Icons.Rounded.Stop,
                     contentDescription = "Guardar sesión",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
             IconButton(onClick = onDiscard) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Descartar",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -314,16 +353,8 @@ private fun EmptyHomeCard(
     onAddFirst: () -> Unit,
     onSeedSamples: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = "Empieza a aprovechar tus huecos",
                 style = MaterialTheme.typography.titleMedium
@@ -334,11 +365,19 @@ private fun EmptyHomeCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onAddFirst, shape = RoundedCornerShape(10.dp)) {
-                    Text("Nueva SideQuest")
+                GlassButton(onClick = onAddFirst, tinted = true) {
+                    Text(
+                        text = "Nueva SideQuest",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
-                OutlinedButton(onClick = onSeedSamples, shape = RoundedCornerShape(10.dp)) {
-                    Text("Cargar ejemplos")
+                GlassButton(onClick = onSeedSamples) {
+                    Text(
+                        text = "Cargar ejemplos",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }

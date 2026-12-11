@@ -9,12 +9,32 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
@@ -23,11 +43,8 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -43,7 +60,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -54,6 +75,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.ui.components.GlassButton
+import com.sidequests.app.ui.components.LiquidGlassBackground
 import com.sidequests.app.ui.components.QuestDetailSheet
 import com.sidequests.app.ui.components.QuickAddQuestSheet
 import com.sidequests.app.ui.components.ThemePickerSheet
@@ -81,7 +104,9 @@ class MainActivity : ComponentActivity() {
             val viewModel: SideQuestsViewModel = viewModel()
             val selectedTheme by viewModel.selectedTheme.collectAsState()
             SideQuestsTheme(appTheme = selectedTheme) {
-                SideQuestsRoot(viewModel = viewModel)
+                LiquidGlassBackground(isDark = selectedTheme.isDark) {
+                    SideQuestsRoot(viewModel = viewModel)
+                }
             }
         }
     }
@@ -161,34 +186,43 @@ private fun SideQuestsRoot(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (currentRoute != TopDestination.PROGRESS.route) {
-                FloatingActionButton(
-                    onClick = { showAddSheet = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Nueva SideQuest")
-                }
-            }
-        },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                TopDestination.entries.forEach { dest ->
-                    NavigationBarItem(
-                        selected = currentRoute == dest.route,
-                        onClick = {
-                            navController.navigate(dest.route) {
-                                popUpTo(TopDestination.HOME.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
-                        label = { Text(dest.label) }
-                    )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                GlassBottomBar(
+                    currentRoute = currentRoute,
+                    onNavigate = { route ->
+                        navController.navigate(route) {
+                            popUpTo(TopDestination.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (currentRoute != TopDestination.PROGRESS.route) {
+                    GlassButton(
+                        onClick = { showAddSheet = true },
+                        tinted = true,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Nueva SideQuest",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
         }
@@ -196,7 +230,9 @@ private fun SideQuestsRoot(
         NavHost(
             navController = navController,
             startDestination = TopDestination.HOME.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(top = innerPadding.calculateTopPadding())
         ) {
             composable(TopDestination.HOME.route) {
                 HomeScreen(
@@ -319,6 +355,106 @@ private fun SideQuestsRoot(
     }
 }
 
+@Composable
+private fun GlassBottomBar(
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val destinations = TopDestination.entries
+    val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    val surface = MaterialTheme.colorScheme.surface
+    val primary = MaterialTheme.colorScheme.primary
+    val isDark = surface.red + surface.green + surface.blue < 1.5f
+
+    BoxWithConstraints(
+        modifier = modifier
+            .height(60.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        surface.copy(alpha = if (isDark) 0.78f else 0.88f),
+                        surface.copy(alpha = if (isDark) 0.64f else 0.76f)
+                    )
+                ),
+                CircleShape
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDark) 0.28f else 0.75f),
+                        Color.White.copy(alpha = if (isDark) 0.08f else 0.25f)
+                    )
+                ),
+                shape = CircleShape
+            )
+            .padding(5.dp)
+    ) {
+        val itemWidth = maxWidth / destinations.size
+        val lensOffset by animateDpAsState(
+            targetValue = itemWidth * selectedIndex,
+            animationSpec = spring(
+                dampingRatio = 0.78f,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "bottom_glass_lens"
+        )
+
+        // Traveling glass lens
+        Box(
+            modifier = Modifier
+                .offset(x = lensOffset)
+                .width(itemWidth)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            primary.copy(alpha = if (isDark) 0.30f else 0.22f),
+                            primary.copy(alpha = if (isDark) 0.16f else 0.12f)
+                        )
+                    ),
+                    CircleShape
+                )
+                .border(1.dp, primary.copy(alpha = 0.45f), CircleShape)
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            destinations.forEachIndexed { index, dest ->
+                val isSelected = index == selectedIndex
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .clickable { onNavigate(dest.route) }
+                ) {
+                    Icon(
+                        imageVector = dest.icon,
+                        contentDescription = dest.label,
+                        tint = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = dest.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DailyGoalDialog(
@@ -335,7 +471,15 @@ private fun DailyGoalDialog(
                     FilterChip(
                         selected = currentGoalMinutes == mins,
                         onClick = { onSelectGoal(mins) },
-                        label = { Text(if (mins >= 60) "${mins / 60}h ${if (mins % 60 > 0) "${mins % 60}m" else ""}".trim() else "${mins}m") }
+                        label = {
+                            Text(
+                                if (mins >= 60) {
+                                    "${mins / 60}h ${if (mins % 60 > 0) "${mins % 60}m" else ""}".trim()
+                                } else {
+                                    "${mins}m"
+                                }
+                            )
+                        }
                     )
                 }
             }

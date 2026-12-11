@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.QuestCard
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
@@ -56,7 +57,7 @@ fun QuestsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -69,11 +70,23 @@ fun QuestsScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(QuestFilter.entries) { filter ->
-                        FilterChip(
-                            selected = selectedFilter == filter,
+                        val isSelected = selectedFilter == filter
+                        GlassButton(
                             onClick = { selectedFilter = filter },
-                            label = { Text(filter.label) }
-                        )
+                            tinted = isSelected,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = filter.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -100,7 +113,5 @@ fun QuestsScreen(
                 )
             }
         }
-
-        item { Spacer(modifier = Modifier.height(72.dp)) }
     }
 }

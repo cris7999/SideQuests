@@ -16,6 +16,7 @@ import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.data.model.SessionLogEntity
 import com.sidequests.app.data.model.SubTaskEntity
 import com.sidequests.app.timer.ActiveTimerState
+import com.sidequests.app.ui.components.GlassSegmentedTabs
 import com.sidequests.app.ui.components.QuestDetailSheet
 import com.sidequests.app.ui.components.QuickAddQuestSheet
 import com.sidequests.app.ui.components.ThemePickerSheet
@@ -349,5 +350,25 @@ class SideQuestsUiFunctionalTest {
 
         composeRule.onNodeWithContentDescription("Borrar sesión").performClick()
         assertEquals(20L, deletedLogId)
+    }
+
+    @Test
+    fun glassSegmentedTabs_selectsTabOnClick() {
+        var selectedIdx = 0
+        val tabs = listOf("Hoy", "Quests", "Progreso")
+
+        composeRule.setContent {
+            SideQuestsTheme {
+                GlassSegmentedTabs(
+                    items = tabs,
+                    selectedIndex = selectedIdx,
+                    labelProvider = { it },
+                    onSelect = { idx, _ -> selectedIdx = idx }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Progreso").assertIsDisplayed().performClick()
+        assertEquals(2, selectedIdx)
     }
 }
