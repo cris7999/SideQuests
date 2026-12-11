@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,9 +58,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +77,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.LiquidGlassBackground
@@ -300,28 +304,60 @@ private fun SideQuestsRoot(
 
     postTimerPrompt?.let { prompt ->
         var nextStepText by remember(prompt.quest.id) { mutableStateOf(prompt.quest.nextStep) }
+        var motivationValue by remember(prompt.quest.id, prompt.logId) { mutableFloatStateOf(7f) }
+        val motivationScore = motivationValue.roundToInt().coerceIn(0, 10)
+
         AlertDialog(
             onDismissRequest = viewModel::dismissPostTimerPrompt,
             title = { Text("Sesión guardada (+${prompt.savedMinutes}m)") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "¿Cuál es el próximo paso para ${prompt.quest.title}?",
-                        style = MaterialTheme.typography.bodyMedium
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Motivación (0–10)",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            text = "$motivationScore / 10",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = motivationValue,
+                        onValueChange = { motivationValue = it },
+                        valueRange = 0f..10f,
+                        steps = 9
                     )
-                    OutlinedTextField(
-                        value = nextStepText,
-                        onValueChange = { nextStepText = it },
-                        placeholder = { Text("Ej: Revisar módulo 5...") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
+                    if (prompt.quest.type != QuestType.HABIT) {
+                        Text(
+                            text = "¿Cuál es el próximo paso para ${prompt.quest.title}?",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        OutlinedTextField(
+                            value = nextStepText,
+                            onValueChange = { nextStepText = it },
+                            placeholder = { Text("Ej: Revisar módulo 5...") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
-                    onClick = { viewModel.updateNextStepFromPostTimer(prompt.quest, nextStepText) }
+                    onClick = {
+                        viewModel.savePostTimerFeedback(
+                            quest = prompt.quest,
+                            logId = prompt.logId,
+                            motivation = motivationScore,
+                            nextStep = nextStepText
+                        )
+                    }
                 ) {
                     Text("Guardar")
                 }

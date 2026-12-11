@@ -46,6 +46,7 @@ class TimerManagerTest {
             appContext = Application(),
             repository = repo,
             serviceController = controller,
+            stateStore = InMemoryTimerStateStore(),
             mainDispatcher = dispatcher,
             ioDispatcher = dispatcher,
             onRefreshWidget = {}
@@ -76,6 +77,7 @@ class TimerManagerTest {
             appContext = Application(),
             repository = repo,
             serviceController = controller,
+            stateStore = InMemoryTimerStateStore(),
             mainDispatcher = dispatcher,
             ioDispatcher = dispatcher,
             onRefreshWidget = {}
@@ -148,6 +150,7 @@ class TimerManagerTest {
             appContext = Application(),
             repository = repo,
             serviceController = controller,
+            stateStore = InMemoryTimerStateStore(),
             mainDispatcher = dispatcher,
             ioDispatcher = dispatcher,
             onRefreshWidget = {}
@@ -163,5 +166,46 @@ class TimerManagerTest {
         assertNull(manager.state.value)
         assertEquals(1, controller.stoppedCount)
         assertTrue(repo.observeAllLogs().first().isEmpty())
+    }
+
+    @Test
+    fun `persisted running timer restores elapsed time on new instance`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repo = QuestRepository(FakeQuestDao())
+        val controller = FakeServiceController()
+        val store = InMemoryTimerStateStore()
+        var nowMs = 1_000_000L
+
+        val manager1 = TimerManager(
+            appContext = Application(),
+            repository = repo,
+            serviceController = controller,
+            stateStore = store,
+            mainDispatcher = dispatcher,
+            ioDispatcher = dispatcher,
+            onRefreshWidget = {},
+            nowMillisProvider = { nowMs }
+        )
+
+        manager1.start(7L, "Persistente")
+        nowMs += 45_000L // 45s passed while app was killed
+
+        val manager2 = TimerManager(
+            appContext = Application(),
+            repository = repo,
+            serviceController = controller,
+            stateStore = store,
+            mainDispatcher = dispatcher,
+            ioDispatcher = dispatcher,
+            onRefreshWidget = {},
+            nowMillisProvider = { nowMs }
+        )
+
+        assertEquals(7L, manager2.state.value?.questId)
+        assertEquals(45L, manager2.state.value?.elapsedSeconds)
+        assertTrue(manager2.state.value?.isRunning == true)
+
+        manager2.discard()
+        runCurrent()
     }
 }

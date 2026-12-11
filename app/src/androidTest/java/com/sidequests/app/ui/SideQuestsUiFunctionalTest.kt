@@ -314,9 +314,32 @@ class SideQuestsUiFunctionalTest {
             }
         }
 
-        composeRule.onNodeWithText("Esta semana rescataste 45m · 4d racha").assertIsDisplayed()
+        composeRule.onNodeWithText("Esta semana rescataste 45m").assertIsDisplayed()
+        composeRule.onNodeWithText("4d racha").assertIsDisplayed()
         composeRule.onNodeWithText("Deep Work").performClick()
         assertEquals(EnergyLevel.HIGH, chosenEnergy)
+    }
+
+    @Test
+    fun progressScreen_displaysMotivationAverageAndRecentScores() {
+        composeRule.setContent {
+            SideQuestsTheme {
+                ProgressScreen(
+                    state = SideQuestsUiState(
+                        weeklyRescuedMinutes = 60,
+                        todayRescuedMinutes = 20,
+                        overallAverageMotivation = 8.5f,
+                        recentMotivations = listOf(9, 8)
+                    ),
+                    onExportBackup = {},
+                    onImportBackup = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Motivación").assertIsDisplayed()
+        composeRule.onNodeWithText("9/10").assertIsDisplayed()
+        composeRule.onNodeWithText("8/10").assertIsDisplayed()
     }
 
     @Test

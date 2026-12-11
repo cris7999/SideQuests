@@ -106,13 +106,8 @@ fun HomeScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                val streakText = if (state.currentStreakDays > 0) {
-                    " · ${state.currentStreakDays}d racha"
-                } else {
-                    ""
-                }
                 Text(
-                    text = "Esta semana rescataste ${formatMinutes(state.weeklyRescuedMinutes)}$streakText",
+                    text = "Esta semana rescataste ${formatMinutes(state.weeklyRescuedMinutes)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

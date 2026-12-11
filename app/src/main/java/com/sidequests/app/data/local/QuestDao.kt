@@ -50,6 +50,9 @@ interface QuestDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: SessionLogEntity): Long
 
+    @Query("UPDATE session_logs SET motivation = :motivation WHERE id = :logId")
+    suspend fun updateLogMotivation(logId: Long, motivation: Int)
+
     @Query("DELETE FROM session_logs WHERE id = :logId")
     suspend fun deleteLogById(logId: Long)
 

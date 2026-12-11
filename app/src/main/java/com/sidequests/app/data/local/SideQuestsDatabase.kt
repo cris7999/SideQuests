@@ -13,7 +13,7 @@ import com.sidequests.app.data.model.SubTaskEntity
 
 @Database(
     entities = [QuestEntity::class, SessionLogEntity::class, SubTaskEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -42,6 +42,12 @@ abstract class SideQuestsDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `session_logs` ADD COLUMN `motivation` INTEGER DEFAULT NULL")
+            }
+        }
+
         fun getInstance(context: Context): SideQuestsDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -49,7 +55,7 @@ abstract class SideQuestsDatabase : RoomDatabase() {
                     SideQuestsDatabase::class.java,
                     "sidequests.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

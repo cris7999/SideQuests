@@ -25,5 +25,6 @@ data class SessionLogEntity(
     val questId: Long,
     val minutes: Int,
     val timestampMillis: Long = System.currentTimeMillis(),
-    val note: String = ""
+    val note: String = "",
+    val motivation: Int? = null
 )

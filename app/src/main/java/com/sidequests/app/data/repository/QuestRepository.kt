@@ -52,6 +52,12 @@ class QuestRepository(private val dao: QuestDao) {
                 val todayMinutes = qLogs
                     .filter { it.timestampMillis >= todayStartMillis }
                     .sumOf { it.minutes }
+                val ratedMotivations = qLogs.mapNotNull { it.motivation }
+                val avgMotivation = if (ratedMotivations.isNotEmpty()) {
+                    ratedMotivations.average().toFloat()
+                } else {
+                    null
+                }
 
                 QuestWithStats(
                     quest = quest,
@@ -60,6 +66,7 @@ class QuestRepository(private val dao: QuestDao) {
                     weekDaysCount = weekDaysCount,
                     todayMinutes = todayMinutes,
                     isDoneToday = todayMinutes > 0,
+                    averageMotivation = avgMotivation,
                     subTasks = subTasksByQuest[quest.id].orEmpty(),
                     recentLogs = qLogs.take(5)
                 )
@@ -79,16 +86,26 @@ class QuestRepository(private val dao: QuestDao) {
 
     suspend fun deleteQuest(quest: QuestEntity) = dao.deleteQuest(quest)
 
-    suspend fun logSession(questId: Long, minutes: Int, note: String = ""): Long? {
+    suspend fun logSession(
+        questId: Long,
+        minutes: Int,
+        note: String = "",
+        motivation: Int? = null
+    ): Long? {
         if (minutes <= 0) return null
         return dao.insertLog(
             SessionLogEntity(
                 questId = questId,
                 minutes = minutes,
                 timestampMillis = System.currentTimeMillis(),
-                note = note
+                note = note,
+                motivation = motivation?.coerceIn(0, 10)
             )
         )
+    }
+
+    suspend fun updateLogMotivation(logId: Long, motivation: Int) {
+        dao.updateLogMotivation(logId, motivation.coerceIn(0, 10))
     }
 
     suspend fun deleteLog(logId: Long) = dao.deleteLogById(logId)

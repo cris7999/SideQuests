@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,16 +24,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
+import com.sidequests.app.ui.components.GlassBadge
 import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.GlassCard
 import com.sidequests.app.ui.theme.AppThemeId
 import com.sidequests.app.ui.viewmodel.DailyBarPoint
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProgressScreen(
     state: SideQuestsUiState,
-    selectedTheme: AppThemeId = AppThemeId.OBSIDIAN_INDIGO,
+    selectedTheme: AppThemeId = AppThemeId.IOS_LIQUID,
     onOpenThemePicker: () -> Unit = {},
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
@@ -76,6 +80,43 @@ fun ProgressScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 WeeklyBarChart(points = state.last7DaysChart)
+            }
+        }
+
+        if (state.overallAverageMotivation != null) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Motivación",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = String.format("%.1f / 10 media", state.overallAverageMotivation),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (state.recentMotivations.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                state.recentMotivations.forEach { score ->
+                                    GlassBadge(
+                                        text = "$score/10",
+                                        tinted = score >= 7
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

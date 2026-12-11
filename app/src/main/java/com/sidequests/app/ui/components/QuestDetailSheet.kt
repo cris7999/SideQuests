@@ -2,6 +2,8 @@ package com.sidequests.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -18,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,13 +35,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.sidequests.app.data.model.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
@@ -46,7 +53,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuestDetailSheet(
     item: QuestWithStats,
@@ -61,7 +68,17 @@ fun QuestDetailSheet(
 ) {
     val quest = item.quest
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var title by remember(quest.id, quest.title) { mutableStateOf(quest.title) }
     var nextStep by remember(quest.id, quest.nextStep) { mutableStateOf(quest.nextStep) }
+    var estimatedMinutes by remember(quest.id, quest.estimatedMinutes) { mutableIntStateOf(quest.estimatedMinutes) }
+    var energyLevel by remember(quest.id, quest.energyLevel) { mutableStateOf(quest.energyLevel) }
+    var weeklyGoalText by remember(quest.id, quest.weeklyGoalMinutes, quest.weeklyGoalDays) {
+        mutableStateOf(
+            if (quest.type == QuestType.HABIT) quest.weeklyGoalDays.toString()
+            else quest.weeklyGoalMinutes.toString()
+        )
+    }
     var isPinned by remember(quest.id, quest.isPinned) { mutableStateOf(quest.isPinned) }
     var newSubTaskTitle by remember { mutableStateOf("") }
 
@@ -84,10 +101,73 @@ fun QuestDetailSheet(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            val avgMotText = item.averageMotivation?.let {
+                " · Motivación media: ${String.format("%.1f", it)}/10"
+            } ?: ""
             Text(
-                text = "${quest.type.label} · ${item.totalMinutes}m acumulados",
+                text = "${quest.type.label} · ${item.totalMinutes}m acumulados$avgMotText",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Título") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Column {
+                Text(
+                    text = "Hueco mínimo recomendado",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 15, 20, 30, 45).forEach { mins ->
+                        FilterChip(
+                            selected = estimatedMinutes == mins,
+                            onClick = { estimatedMinutes = mins },
+                            label = { Text("${mins}m") }
+                        )
+                    }
+                }
+            }
+
+            Column {
+                Text(
+                    text = "Energía requerida",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EnergyLevel.entries.forEach { level ->
+                        FilterChip(
+                            selected = energyLevel == level,
+                            onClick = { energyLevel = level },
+                            label = { Text(level.label) }
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = weeklyGoalText,
+                onValueChange = { weeklyGoalText = it.filter(Char::isDigit) },
+                label = {
+                    Text(
+                        if (quest.type == QuestType.HABIT) "Meta semanal (días/semana)"
+                        else "Meta semanal (minutos)"
+                    )
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
             )
 
             if (quest.type != QuestType.HABIT) {
@@ -202,13 +282,14 @@ fun QuestDetailSheet(
                     DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault())
                 }
                 item.recentLogs.forEach { log ->
+                    val motText = log.motivation?.let { " · $it/10" } ?: ""
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "+${log.minutes}m · ${formatter.format(Instant.ofEpochMilli(log.timestampMillis))}",
+                            text = "+${log.minutes}m$motText · ${formatter.format(Instant.ofEpochMilli(log.timestampMillis))}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -243,7 +324,21 @@ fun QuestDetailSheet(
 
             Button(
                 onClick = {
-                    onUpdate(quest.copy(nextStep = nextStep.trim(), isPinned = isPinned))
+                    val cleanTitle = title.trim().ifBlank { quest.title }
+                    val parsedGoal = weeklyGoalText.toIntOrNull()
+                    onUpdate(
+                        quest.copy(
+                            title = cleanTitle,
+                            nextStep = nextStep.trim(),
+                            estimatedMinutes = estimatedMinutes,
+                            energyLevel = energyLevel,
+                            weeklyGoalMinutes = if (quest.type == QuestType.HABIT) quest.weeklyGoalMinutes
+                            else (parsedGoal ?: quest.weeklyGoalMinutes).coerceAtLeast(10),
+                            weeklyGoalDays = if (quest.type == QuestType.HABIT) (parsedGoal ?: quest.weeklyGoalDays).coerceIn(1, 7)
+                            else quest.weeklyGoalDays,
+                            isPinned = isPinned
+                        )
+                    )
                     onDismiss()
                 },
                 shape = RoundedCornerShape(12.dp),

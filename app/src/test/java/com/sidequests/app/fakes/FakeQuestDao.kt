@@ -74,6 +74,12 @@ class FakeQuestDao : QuestDao {
         return assignedId
     }
 
+    override suspend fun updateLogMotivation(logId: Long, motivation: Int) {
+        logsFlow.value = logsFlow.value.map {
+            if (it.id == logId) it.copy(motivation = motivation) else it
+        }
+    }
+
     override suspend fun deleteLogById(logId: Long) {
         logsFlow.value = logsFlow.value.filterNot { it.id == logId }
     }

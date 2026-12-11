@@ -199,4 +199,18 @@ class QuestRepositoryTest {
         assertEquals(2, restored.subTasks.size)
         assertTrue(restored.subTasks[0].isDone)
     }
+
+    @Test
+    fun `motivation ratings update log and compute quest average`() = runTest {
+        val id = repository.insertQuest(QuestEntity(title = "Estudio", type = QuestType.CERTIFICATION))
+        val log1 = repository.logSession(id, 15, motivation = 6)!!
+        val log2 = repository.logSession(id, 20)!!
+        repository.updateLogMotivation(log2, 9)
+
+        val stats = repository.observeQuestsWithStats().first().first()
+        assertEquals(7.5f, stats.averageMotivation!!, 0.01f)
+        assertEquals(2, stats.recentLogs.size)
+        assertEquals(6, stats.recentLogs.find { it.id == log1 }?.motivation)
+        assertEquals(9, stats.recentLogs.find { it.id == log2 }?.motivation)
+    }
 }

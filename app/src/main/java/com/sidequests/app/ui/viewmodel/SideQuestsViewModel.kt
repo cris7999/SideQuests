@@ -47,7 +47,8 @@ data class UiEvent(
 
 data class PostTimerPrompt(
     val quest: QuestEntity,
-    val savedMinutes: Int
+    val savedMinutes: Int,
+    val logId: Long?
 )
 
 data class SideQuestsUiState(
@@ -61,6 +62,8 @@ data class SideQuestsUiState(
     val todayRescuedMinutes: Int = 0,
     val dailyGoalMinutes: Int = 45,
     val currentStreakDays: Int = 0,
+    val overallAverageMotivation: Float? = null,
+    val recentMotivations: List<Int> = emptyList(),
     val last7DaysChart: List<DailyBarPoint> = emptyList(),
     val categoryXp: List<CategoryXp> = emptyList(),
     val activeTimer: ActiveTimerState? = null
@@ -139,6 +142,13 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
             }
             .sortedByDescending { it.xp }
 
+        val ratedMotivations = logs.mapNotNull { it.motivation }
+        val overallAvgMotivation = if (ratedMotivations.isNotEmpty()) {
+            ratedMotivations.average().toFloat()
+        } else {
+            null
+        }
+
         SideQuestsUiState(
             activeQuests = active,
             filteredHomeQuests = filtered,
@@ -150,6 +160,8 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
             todayRescuedMinutes = todayMinutes,
             dailyGoalMinutes = fg.dailyGoalMinutes,
             currentStreakDays = computeStreakDays(logs, today, zone),
+            overallAverageMotivation = overallAvgMotivation,
+            recentMotivations = ratedMotivations.take(8),
             last7DaysChart = last7Days,
             categoryXp = xpByCat,
             activeTimer = timer
@@ -225,24 +237,36 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
     fun stopAndSaveTimer() {
         val current = timerManager.state.value ?: return
         val savedMinutes = (current.elapsedSeconds / 60.0).roundToInt().coerceAtLeast(1)
-        timerManager.stopAndSave()
-
-        viewModelScope.launch(Dispatchers.IO) {
+        timerManager.stopAndSave { logId ->
             val quest = repository.getQuestById(current.questId)
-            if (quest != null && quest.type != QuestType.HABIT) {
-                _postTimerPrompt.value = PostTimerPrompt(quest = quest, savedMinutes = savedMinutes)
+            if (quest != null) {
+                _postTimerPrompt.value = PostTimerPrompt(
+                    quest = quest,
+                    savedMinutes = savedMinutes,
+                    logId = logId
+                )
             } else {
-                _events.emit(UiEvent("Sesión guardada (+${savedMinutes}m)"))
+                _events.emit(UiEvent("Sesión guardada (+${savedMinutes}m)", undoLogId = logId))
             }
         }
     }
 
-    fun updateNextStepFromPostTimer(quest: QuestEntity, nextStep: String) {
+    fun savePostTimerFeedback(
+        quest: QuestEntity,
+        logId: Long?,
+        motivation: Int?,
+        nextStep: String
+    ) {
         _postTimerPrompt.value = null
         viewModelScope.launch(Dispatchers.IO) {
-            repository.updateQuest(quest.copy(nextStep = nextStep.trim()))
-            SideQuestsWidget.refreshAll(app)
-            _events.emit(UiEvent("Próximo paso actualizado"))
+            if (logId != null && motivation != null) {
+                repository.updateLogMotivation(logId, motivation)
+            }
+            if (quest.type != QuestType.HABIT) {
+                repository.updateQuest(quest.copy(nextStep = nextStep.trim()))
+                SideQuestsWidget.refreshAll(app)
+            }
+            _events.emit(UiEvent("Sesión guardada"))
         }
     }
 
@@ -351,6 +375,7 @@ class SideQuestsViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch(Dispatchers.IO) {
             val json = repository.exportBackupJson()
             onResult(json)
+            _events.emit(UiEvent("Copia de seguridad exportada"))
         }
     }
 
