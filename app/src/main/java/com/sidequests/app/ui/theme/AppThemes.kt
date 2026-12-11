@@ -12,6 +12,13 @@ enum class AppThemeId(
     val previewSurface: Color,
     val previewAccent: Color
 ) {
+    IOS_LIQUID(
+        displayName = "iOS Glass",
+        isDark = false,
+        previewBg = Color(0xFFEAF1FB),
+        previewSurface = Color(0xFFFFFFFF),
+        previewAccent = Color(0xFF007AFF)
+    ),
     OBSIDIAN_INDIGO(
         displayName = "Obsidiana",
         isDark = true,
@@ -71,6 +78,23 @@ enum class AppThemeId(
 }
 
 fun AppThemeId.toColorScheme(): ColorScheme = when (this) {
+    AppThemeId.IOS_LIQUID -> lightColorScheme(
+        primary = Color(0xFF007AFF),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFD6EAFF),
+        onPrimaryContainer = Color(0xFF002B5C),
+        secondary = Color(0xFF32ADE6),
+        onSecondary = Color(0xFFFFFFFF),
+        tertiary = Color(0xFFAF52DE),
+        background = Color(0xFFEAF1FB),
+        onBackground = Color(0xFF0F172A),
+        surface = Color(0xFFFFFFFF),
+        onSurface = Color(0xFF0F172A),
+        surfaceVariant = Color(0xFFDCE6F5),
+        onSurfaceVariant = Color(0xFF526077),
+        outline = Color(0xFFC8D6EA)
+    )
+
     AppThemeId.OBSIDIAN_INDIGO -> darkColorScheme(
         primary = Color(0xFF8B9DFF),
         onPrimary = Color(0xFF0E1329),

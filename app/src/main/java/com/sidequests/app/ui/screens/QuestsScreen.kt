@@ -24,6 +24,7 @@ import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.ui.components.GlassButton
+import com.sidequests.app.ui.components.GlassSegmentedTabs
 import com.sidequests.app.ui.components.QuestCard
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
@@ -68,26 +69,43 @@ fun QuestsScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(QuestFilter.entries) { filter ->
-                        val isSelected = selectedFilter == filter
-                        GlassButton(
-                            onClick = { selectedFilter = filter },
-                            tinted = isSelected,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = filter.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
+                val mainFilters = listOf(
+                    QuestFilter.ALL,
+                    QuestFilter.PROJECTS,
+                    QuestFilter.CERTIFICATIONS,
+                    QuestFilter.HABITS
+                )
+                val mainIdx = mainFilters.indexOf(selectedFilter)
+                if (mainIdx >= 0) {
+                    GlassSegmentedTabs(
+                        items = mainFilters,
+                        selectedIndex = mainIdx,
+                        labelProvider = { if (it == QuestFilter.CERTIFICATIONS) "Certs" else it.label },
+                        onSelect = { _, filter -> selectedFilter = filter }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                GlassButton(
+                    onClick = {
+                        selectedFilter = if (selectedFilter == QuestFilter.ARCHIVED) {
+                            QuestFilter.ALL
+                        } else {
+                            QuestFilter.ARCHIVED
                         }
-                    }
+                    },
+                    tinted = selectedFilter == QuestFilter.ARCHIVED,
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = if (selectedFilter == QuestFilter.ARCHIVED) "← Ver activas" else "Archivadas",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (selectedFilter == QuestFilter.ARCHIVED) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
                 }
             }
         }

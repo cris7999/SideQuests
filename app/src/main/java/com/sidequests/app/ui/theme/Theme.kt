@@ -9,7 +9,7 @@ import androidx.core.view.WindowCompat
 
 @Composable
 fun SideQuestsTheme(
-    appTheme: AppThemeId = AppThemeId.OBSIDIAN_INDIGO,
+    appTheme: AppThemeId = AppThemeId.IOS_LIQUID,
     content: @Composable () -> Unit
 ) {
     val colorScheme = appTheme.toColorScheme()

@@ -27,7 +27,7 @@ class ThemePreferences(context: Context) {
 
     private fun loadInitialTheme(): AppThemeId {
         val savedName = prefs.getString(KEY_THEME_ID, null)
-        return AppThemeId.entries.find { it.name == savedName } ?: AppThemeId.OBSIDIAN_INDIGO
+        return AppThemeId.entries.find { it.name == savedName } ?: AppThemeId.IOS_LIQUID
     }
 
     private fun loadDailyGoal(): Int {

@@ -42,6 +42,7 @@ import com.sidequests.app.timer.ActiveTimerState
 import com.sidequests.app.ui.components.GlassBadge
 import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.GlassCard
+import com.sidequests.app.ui.components.GlassSegmentedTabs
 import com.sidequests.app.ui.components.QuestCard
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
@@ -201,28 +202,29 @@ fun HomeScreen(
                     }
                 }
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val gaps = listOf(10 to "10m", 20 to "20m", 45 to "45m", 60 to "+1h")
-                    items(gaps) { (mins, label) ->
-                        val isSelected = state.selectedGapMinutes == mins
-                        GlassButton(
-                            onClick = { onSelectGap(mins) },
-                            tinted = isSelected,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
+                val gapOptions: List<Pair<Int?, String>> = listOf(
+                    null to "Todo",
+                    10 to "10m",
+                    20 to "20m",
+                    45 to "45m",
+                    60 to "+1h"
+                )
+                val selectedGapIndex = gapOptions
+                    .indexOfFirst { it.first == state.selectedGapMinutes }
+                    .coerceAtLeast(0)
+                GlassSegmentedTabs(
+                    items = gapOptions,
+                    selectedIndex = selectedGapIndex,
+                    labelProvider = { it.second },
+                    onSelect = { _, pair ->
+                        val target = pair.first
+                        if (target == null) {
+                            state.selectedGapMinutes?.let { onSelectGap(it) }
+                        } else {
+                            onSelectGap(target)
                         }
                     }
-                }
+                )
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(EnergyLevel.entries) { level ->
