@@ -121,7 +121,8 @@ class SideQuestsViewModelTest {
         vm.incrementModule(questNamed("Cert").quest, +5)
         eventually { questNamed("Cert").quest.completedModules.takeIf { it == 3 } }
         vm.incrementModule(questNamed("Cert").quest, -9)
-        eventually { questNamed("Cert").quest.completedModules.takeIf { it == 0 } }
+        val reachedZero = eventually { questNamed("Cert").quest.completedModules.takeIf { it == 0 } }
+        assertEquals(0, reachedZero)
     }
 
     @Test
