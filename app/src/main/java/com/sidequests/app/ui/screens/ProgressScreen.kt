@@ -1,5 +1,6 @@
 package com.sidequests.app.ui.screens
 
+import com.sidequests.core.format.Durations
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,7 @@ import com.sidequests.app.ui.components.GlassBadge
 import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.GlassCard
 import com.sidequests.app.ui.theme.AppThemeId
-import com.sidequests.app.ui.viewmodel.DailyBarPoint
+import com.sidequests.core.stats.DailyBarPoint
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,12 +62,12 @@ fun ProgressScreen(
             ) {
                 StatTile(
                     label = "Esta semana",
-                    value = formatMinutes(state.weeklyRescuedMinutes),
+                    value = Durations.minutes(state.weeklyRescuedMinutes),
                     modifier = Modifier.weight(1f)
                 )
                 StatTile(
                     label = "Hoy",
-                    value = formatMinutes(state.todayRescuedMinutes),
+                    value = Durations.minutes(state.todayRescuedMinutes),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -300,10 +301,4 @@ private fun WeeklyBarChart(points: List<DailyBarPoint>) {
             }
         }
     }
-}
-
-private fun formatMinutes(minutes: Int): String {
-    val h = minutes / 60
-    val m = minutes % 60
-    return if (h > 0) "${h}h ${m}m" else "${m}m"
 }

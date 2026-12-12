@@ -47,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import com.sidequests.core.quest.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.core.quest.QuestType
+import com.sidequests.core.quest.tracksNextStep
 import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.data.model.QuestEditForm
+import com.sidequests.app.data.model.plan
 import com.sidequests.app.data.model.SubTaskEntity
 import java.time.Instant
 import java.time.ZoneId
@@ -58,7 +61,8 @@ import java.time.format.DateTimeFormatter
 fun QuestDetailSheet(
     item: QuestWithStats,
     onDismiss: () -> Unit,
-    onUpdate: (QuestEntity) -> Unit,
+    onSave: (QuestEditForm) -> Unit,
+    onSetArchived: (Boolean) -> Unit,
     onIncrementModule: (Int) -> Unit,
     onAddSubTask: (String) -> Unit = {},
     onToggleSubTask: (SubTaskEntity) -> Unit = {},
@@ -74,10 +78,7 @@ fun QuestDetailSheet(
     var estimatedMinutes by remember(quest.id, quest.estimatedMinutes) { mutableIntStateOf(quest.estimatedMinutes) }
     var energyLevel by remember(quest.id, quest.energyLevel) { mutableStateOf(quest.energyLevel) }
     var weeklyGoalText by remember(quest.id, quest.weeklyGoalMinutes, quest.weeklyGoalDays) {
-        mutableStateOf(
-            if (quest.type == QuestType.HABIT) quest.weeklyGoalDays.toString()
-            else quest.weeklyGoalMinutes.toString()
-        )
+        mutableStateOf(quest.plan.goalValue.toString())
     }
     var isPinned by remember(quest.id, quest.isPinned) { mutableStateOf(quest.isPinned) }
     var newSubTaskTitle by remember { mutableStateOf("") }
@@ -170,7 +171,7 @@ fun QuestDetailSheet(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            if (quest.type != QuestType.HABIT) {
+            if (quest.type.tracksNextStep) {
                 OutlinedTextField(
                     value = nextStep,
                     onValueChange = { nextStep = it },
@@ -324,18 +325,13 @@ fun QuestDetailSheet(
 
             Button(
                 onClick = {
-                    val cleanTitle = title.trim().ifBlank { quest.title }
-                    val parsedGoal = weeklyGoalText.toIntOrNull()
-                    onUpdate(
-                        quest.copy(
-                            title = cleanTitle,
-                            nextStep = nextStep.trim(),
+                    onSave(
+                        QuestEditForm(
+                            title = title,
+                            nextStep = nextStep,
                             estimatedMinutes = estimatedMinutes,
                             energyLevel = energyLevel,
-                            weeklyGoalMinutes = if (quest.type == QuestType.HABIT) quest.weeklyGoalMinutes
-                            else (parsedGoal ?: quest.weeklyGoalMinutes).coerceAtLeast(10),
-                            weeklyGoalDays = if (quest.type == QuestType.HABIT) (parsedGoal ?: quest.weeklyGoalDays).coerceIn(1, 7)
-                            else quest.weeklyGoalDays,
+                            goalText = weeklyGoalText,
                             isPinned = isPinned
                         )
                     )
@@ -355,7 +351,7 @@ fun QuestDetailSheet(
             ) {
                 TextButton(
                     onClick = {
-                        onUpdate(quest.copy(isArchived = !quest.isArchived))
+                        onSetArchived(!quest.isArchived)
                         onDismiss()
                     }
                 ) {

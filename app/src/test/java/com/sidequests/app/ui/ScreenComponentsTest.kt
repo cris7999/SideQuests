@@ -25,8 +25,8 @@ import com.sidequests.app.ui.screens.ProgressScreen
 import com.sidequests.app.ui.screens.QuestsScreen
 import com.sidequests.app.ui.theme.AppThemeId
 import com.sidequests.app.ui.theme.SideQuestsTheme
-import com.sidequests.app.ui.viewmodel.CategoryXp
-import com.sidequests.app.ui.viewmodel.DailyBarPoint
+import com.sidequests.core.stats.CategoryXp
+import com.sidequests.core.stats.DailyBarPoint
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,7 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class SideQuestsUiFunctionalTest {
+class ScreenComponentsTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -246,9 +246,9 @@ class SideQuestsUiFunctionalTest {
             SideQuestsTheme {
                 QuickAddQuestSheet(
                     onDismiss = {},
-                    onCreate = { title, type, _, _, _, _, _, _, _, _ ->
-                        createdTitle = title
-                        createdType = type
+                    onCreate = { form ->
+                        createdTitle = form.title
+                        createdType = form.type
                     }
                 )
             }
@@ -356,7 +356,8 @@ class SideQuestsUiFunctionalTest {
                 QuestDetailSheet(
                     item = item,
                     onDismiss = {},
-                    onUpdate = {},
+                    onSave = {},
+                    onSetArchived = {},
                     onIncrementModule = {},
                     onAddSubTask = { addedSubTask = it },
                     onToggleSubTask = {},

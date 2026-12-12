@@ -5,6 +5,7 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import com.sidequests.app.SideQuestsApp
+import com.sidequests.core.quest.QuickLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -15,7 +16,7 @@ class QuickLogActionCallback : ActionCallback {
         parameters: ActionParameters
     ) {
         val questId = parameters[QuestIdKey] ?: return
-        val minutes = parameters[MinutesKey] ?: 15
+        val minutes = parameters[MinutesKey] ?: QuickLog.DEFAULT_MINUTES
 
         withContext(Dispatchers.IO) {
             val app = context.applicationContext as SideQuestsApp

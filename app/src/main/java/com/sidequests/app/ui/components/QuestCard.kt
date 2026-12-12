@@ -33,8 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.QuestWithStats
+import com.sidequests.app.data.model.plan
+import com.sidequests.core.quest.QuestSummary
+import com.sidequests.core.quest.QuickLog
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 @Composable
 fun QuestCard(
@@ -101,7 +103,7 @@ fun QuestCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        val subtitle = buildSubtitle(item)
+        val subtitle = QuestSummary.subtitle(quest.plan, quest.nextStep, item.week, LocalDate.now())
         if (subtitle.isNotBlank()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -115,7 +117,7 @@ fun QuestCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        val progress = computeProgress(item)
+        val progress = QuestSummary.progress(quest.plan, item.week)
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier
@@ -139,7 +141,7 @@ fun QuestCard(
         ) {
             if (quest.type == QuestType.HABIT) {
                 GlassButton(
-                    onClick = { onQuickLog(quest.estimatedMinutes.coerceAtLeast(10)) },
+                    onClick = { onQuickLog(QuickLog.minutesFor(quest.type, quest.estimatedMinutes)) },
                     tinted = true,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
@@ -160,12 +162,12 @@ fun QuestCard(
                 GlassButtonGroup {
                     Box(
                         modifier = Modifier
-                            .clickable { onQuickLog(15) }
+                            .clickable { onQuickLog(QuickLog.DEFAULT_MINUTES) }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "+15m",
+                            text = "+${QuickLog.DEFAULT_MINUTES}m",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -211,52 +213,6 @@ fun QuestCard(
                     modifier = Modifier.size(20.dp)
                 )
             }
-        }
-    }
-}
-
-private fun buildSubtitle(item: QuestWithStats): String {
-    val q = item.quest
-    return when (q.type) {
-        QuestType.PROJECT -> {
-            val step = if (q.nextStep.isNotBlank()) "Siguiente: ${q.nextStep} · " else ""
-            "${step}${item.weekMinutes}m/${q.weeklyGoalMinutes}m sem"
-        }
-        QuestType.CERTIFICATION -> {
-            val parts = mutableListOf<String>()
-            if (q.totalModules > 0) {
-                parts += "${q.completedModules}/${q.totalModules} módulos"
-            }
-            q.examDateEpochDay?.let { epochDay ->
-                val daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.ofEpochDay(epochDay))
-                if (daysLeft >= 0) parts += "Examen en ${daysLeft}d"
-            }
-            parts += "${item.weekMinutes}m/${q.weeklyGoalMinutes}m sem"
-            parts.joinToString(" · ")
-        }
-        QuestType.HABIT -> {
-            val goal = q.weeklyGoalDays.coerceAtLeast(1)
-            "Esta semana: ${item.weekDaysCount}/$goal días · ${item.totalMinutes}m total"
-        }
-    }
-}
-
-private fun computeProgress(item: QuestWithStats): Float {
-    val q = item.quest
-    return when (q.type) {
-        QuestType.HABIT -> {
-            val goal = q.weeklyGoalDays.coerceAtLeast(1)
-            (item.weekDaysCount.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
-        }
-        QuestType.CERTIFICATION -> {
-            if (q.totalModules > 0) {
-                (q.completedModules.toFloat() / q.totalModules.toFloat()).coerceIn(0f, 1f)
-            } else {
-                (item.weekMinutes.toFloat() / q.weeklyGoalMinutes.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-            }
-        }
-        QuestType.PROJECT -> {
-            (item.weekMinutes.toFloat() / q.weeklyGoalMinutes.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
         }
     }
 }
