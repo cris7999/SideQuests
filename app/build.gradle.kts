@@ -53,8 +53,10 @@ android {
             // Robolectric needs merged resources and manifest for Room, prefs and Compose tests.
             isIncludeAndroidResources = true
             all {
+                // A hung test must fail the build, not hold CI for hours.
+                it.timeout.set(java.time.Duration.ofMinutes(20))
                 it.testLogging {
-                    events("failed")
+                    events("started", "passed", "skipped", "failed")
                     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
                     showCauses = true
                     showStackTraces = true
