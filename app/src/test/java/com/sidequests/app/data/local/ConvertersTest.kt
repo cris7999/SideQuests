@@ -1,7 +1,7 @@
 package com.sidequests.app.data.local
 
-import com.sidequests.app.data.model.EnergyLevel
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.EnergyLevel
+import com.sidequests.core.quest.QuestType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

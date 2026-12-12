@@ -31,7 +31,7 @@ import androidx.glance.text.TextStyle
 import com.sidequests.app.MainActivity
 import com.sidequests.app.SideQuestsApp
 import com.sidequests.app.data.model.QuestEntity
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

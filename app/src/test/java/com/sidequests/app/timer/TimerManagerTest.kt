@@ -2,7 +2,7 @@ package com.sidequests.app.timer
 
 import android.app.Application
 import com.sidequests.app.data.model.QuestEntity
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.repository.QuestRepository
 import com.sidequests.app.fakes.FakeQuestDao
 import kotlinx.coroutines.ExperimentalCoroutinesApi

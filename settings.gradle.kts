@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SideQuests"
 include(":app")
+include(":core")

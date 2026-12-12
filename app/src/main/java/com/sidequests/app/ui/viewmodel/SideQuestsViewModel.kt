@@ -4,9 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sidequests.app.SideQuestsApp
-import com.sidequests.app.data.model.EnergyLevel
+import com.sidequests.core.quest.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.data.model.SessionLogEntity
 import com.sidequests.app.data.model.SubTaskEntity

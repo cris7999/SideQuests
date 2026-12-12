@@ -1,0 +1,17 @@
+# Thresholds follow ub-mode: keep functions small (CRAP < 10) and remove duplication.
+complexity:
+  CyclomaticComplexMethod:
+    threshold: 10
+  LongMethod:
+    threshold: 40
+  LongParameterList:
+    functionThreshold: 8
+    constructorThreshold: 10
+style:
+  MagicNumber:
+    active: false
+  ReturnCount:
+    max: 3
+  MaxLineLength:
+    maxLineLength: 120
+    excludes: ['**/test/**', '**/androidTest/**']

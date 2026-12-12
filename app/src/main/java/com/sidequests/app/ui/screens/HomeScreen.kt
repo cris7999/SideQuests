@@ -35,7 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.sidequests.app.data.model.EnergyLevel
+import com.sidequests.core.quest.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.timer.ActiveTimerState

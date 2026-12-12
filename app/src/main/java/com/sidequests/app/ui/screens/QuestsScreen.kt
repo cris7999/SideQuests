@@ -21,7 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sidequests.app.data.model.QuestEntity
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.GlassSegmentedTabs

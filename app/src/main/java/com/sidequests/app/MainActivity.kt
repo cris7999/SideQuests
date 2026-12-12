@@ -77,7 +77,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.ui.components.GlassButton
 import com.sidequests.app.ui.components.LiquidGlassBackground

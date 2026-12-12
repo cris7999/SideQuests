@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.QuestWithStats
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit

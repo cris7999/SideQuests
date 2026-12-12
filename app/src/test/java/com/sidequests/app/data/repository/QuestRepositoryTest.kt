@@ -1,8 +1,8 @@
 package com.sidequests.app.data.repository
 
-import com.sidequests.app.data.model.EnergyLevel
+import com.sidequests.core.quest.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.SessionLogEntity
 import com.sidequests.app.fakes.FakeQuestDao
 import kotlinx.coroutines.flow.first
