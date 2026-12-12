@@ -10,6 +10,9 @@ import androidx.room.Update
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.SessionLogEntity
 import com.sidequests.app.data.model.SubTaskEntity
+import com.sidequests.app.data.model.toStep
+import com.sidequests.core.quest.SubTaskSteps
+import com.sidequests.core.quest.tracksNextStep
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -37,6 +40,18 @@ interface QuestDao {
 
     @Query("SELECT * FROM sub_tasks")
     suspend fun getAllSubTasksOnce(): List<SubTaskEntity>
+
+    @Query("SELECT * FROM sub_tasks WHERE id = :id LIMIT 1")
+    suspend fun getSubTaskById(id: Long): SubTaskEntity?
+
+    @Query("SELECT * FROM sub_tasks WHERE questId = :questId ORDER BY orderIndex ASC, id ASC")
+    suspend fun getSubTasksForQuest(questId: Long): List<SubTaskEntity>
+
+    @Query(
+        "SELECT id FROM session_logs WHERE questId = :questId AND timestampMillis = :timestampMillis " +
+            "AND note = :note LIMIT 1"
+    )
+    suspend fun findLogId(questId: Long, timestampMillis: Long, note: String): Long?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertQuest(quest: QuestEntity): Long
@@ -74,6 +89,7 @@ interface QuestDao {
     @Query("DELETE FROM quests")
     suspend fun clearAllQuests()
 
+    /** All or nothing: a failed insert rolls back the clears too. */
     @Transaction
     suspend fun replaceAllData(
         quests: List<QuestEntity>,
@@ -86,5 +102,23 @@ interface QuestDao {
         quests.forEach { insertQuest(it) }
         logs.forEach { insertLog(it) }
         subTasks.forEach { insertSubTask(it) }
+    }
+
+    /**
+     * Flips a sub task and, when it becomes done, moves the quest's next step to the
+     * first step still undone. Reads the current rows inside the transaction, so a
+     * stale list on screen cannot pick the wrong step.
+     */
+    @Transaction
+    suspend fun toggleSubTask(subTaskId: Long) {
+        val subTask = getSubTaskById(subTaskId) ?: return
+        val toggled = subTask.copy(isDone = !subTask.isDone)
+        updateSubTask(toggled)
+        if (!toggled.isDone) return
+        val quest = getQuestById(subTask.questId) ?: return
+        if (!quest.type.tracksNextStep) return
+        val steps = getSubTasksForQuest(quest.id).map { it.toStep() }
+        val next = SubTaskSteps.nextStepAfterCompleting(steps, completedId = subTaskId) ?: return
+        updateQuest(quest.copy(nextStep = next))
     }
 }

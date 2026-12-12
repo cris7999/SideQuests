@@ -73,4 +73,11 @@ class QuestRulesTest {
         assertEquals(listOf("Ligero", "Medio", "Deep Work"), EnergyLevel.entries.map { it.label })
         assertEquals(listOf(15, 30, 45, 60, 90), DailyGoal.CHOICES)
     }
+
+    @Test
+    fun `only projects and certifications track a next step`() {
+        assertEquals(true, QuestType.PROJECT.tracksNextStep)
+        assertEquals(true, QuestType.CERTIFICATION.tracksNextStep)
+        assertEquals(false, QuestType.HABIT.tracksNextStep)
+    }
 }

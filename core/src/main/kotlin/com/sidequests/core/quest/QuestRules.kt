@@ -48,3 +48,6 @@ object QuickLog {
     fun minutesFor(type: QuestType, estimatedMinutes: Int): Int =
         if (type == QuestType.HABIT) estimatedMinutes.coerceAtLeast(HABIT_MIN_MINUTES) else DEFAULT_MINUTES
 }
+
+/** Habits repeat the same action, so only projects and certifications keep a "next step". */
+val QuestType.tracksNextStep: Boolean get() = this != QuestType.HABIT

@@ -15,3 +15,6 @@ style:
   MaxLineLength:
     maxLineLength: 120
     excludes: ['**/test/**', '**/androidTest/**']
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

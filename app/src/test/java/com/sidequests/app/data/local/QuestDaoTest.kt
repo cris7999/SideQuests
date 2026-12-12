@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.core.quest.QuestType
 import com.sidequests.app.data.model.SessionLogEntity
+import com.sidequests.app.data.model.SubTaskEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -17,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class QuestDaoInstrumentedTest {
+class QuestDaoTest {
 
     private lateinit var db: SideQuestsDatabase
     private lateinit var dao: QuestDao
@@ -79,5 +80,79 @@ class QuestDaoInstrumentedTest {
         assertEquals("Restored", quests.first().title)
         assertEquals(1, logs.size)
         assertEquals(40, logs.first().minutes)
+    }
+
+    @Test
+    fun replaceAllData_rollsBackEverythingWhenAnInsertFails() = runTest {
+        val oldId = dao.insertQuest(QuestEntity(title = "Old", type = QuestType.HABIT))
+        dao.insertLog(SessionLogEntity(questId = oldId, minutes = 10))
+
+        val orphanLog = SessionLogEntity(id = 1L, questId = 404L, minutes = 40)
+        val result = runCatching {
+            dao.replaceAllData(listOf(QuestEntity(id = 99L, title = "New", type = QuestType.PROJECT)), listOf(orphanLog))
+        }
+
+        assertTrue(result.isFailure)
+        assertEquals(listOf("Old"), dao.getAllQuestsOnce().map { it.title })
+        assertEquals(1, dao.getAllLogsOnce().size)
+    }
+
+    @Test
+    fun toggleSubTask_movesNextStepToFirstUndoneStep() = runTest {
+        val questId = dao.insertQuest(QuestEntity(title = "Proyecto", type = QuestType.PROJECT, nextStep = "Paso 1"))
+        val first = dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 1", orderIndex = 0))
+        dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 2", orderIndex = 1))
+
+        dao.toggleSubTask(first)
+
+        assertTrue(dao.getSubTaskById(first)!!.isDone)
+        assertEquals("Paso 2", dao.getQuestById(questId)!!.nextStep)
+    }
+
+    @Test
+    fun toggleSubTask_readsCurrentRowsNotAStaleList() = runTest {
+        val questId = dao.insertQuest(QuestEntity(title = "Proyecto", type = QuestType.PROJECT))
+        val first = dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 1", orderIndex = 0))
+        val second = dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 2", orderIndex = 1))
+        dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 3", orderIndex = 2))
+        // "Paso 2" was completed elsewhere after the screen loaded its list.
+        dao.updateSubTask(dao.getSubTaskById(second)!!.copy(isDone = true))
+
+        dao.toggleSubTask(first)
+
+        assertEquals("Paso 3", dao.getQuestById(questId)!!.nextStep)
+    }
+
+    @Test
+    fun toggleSubTask_undoingAStepLeavesNextStepAlone() = runTest {
+        val questId = dao.insertQuest(QuestEntity(title = "Proyecto", type = QuestType.PROJECT, nextStep = "Paso 2"))
+        val first = dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 1", isDone = true))
+        dao.insertSubTask(SubTaskEntity(questId = questId, title = "Paso 2", orderIndex = 1))
+
+        dao.toggleSubTask(first)
+
+        assertTrue(!dao.getSubTaskById(first)!!.isDone)
+        assertEquals("Paso 2", dao.getQuestById(questId)!!.nextStep)
+    }
+
+    @Test
+    fun toggleSubTask_neverSetsANextStepOnHabits() = runTest {
+        val questId = dao.insertQuest(QuestEntity(title = "Leer", type = QuestType.HABIT))
+        val first = dao.insertSubTask(SubTaskEntity(questId = questId, title = "Libro 1"))
+        dao.insertSubTask(SubTaskEntity(questId = questId, title = "Libro 2", orderIndex = 1))
+
+        dao.toggleSubTask(first)
+
+        assertEquals("", dao.getQuestById(questId)!!.nextStep)
+    }
+
+    @Test
+    fun findLogId_matchesQuestTimestampAndNote() = runTest {
+        val questId = dao.insertQuest(QuestEntity(title = "Cert", type = QuestType.CERTIFICATION))
+        val logId = dao.insertLog(SessionLogEntity(questId = questId, minutes = 25, timestampMillis = 1_000, note = "Timer"))
+
+        assertEquals(logId, dao.findLogId(questId, 1_000, "Timer"))
+        assertEquals(null, dao.findLogId(questId, 1_001, "Timer"))
+        assertEquals(null, dao.findLogId(questId, 1_000, "Widget"))
     }
 }
