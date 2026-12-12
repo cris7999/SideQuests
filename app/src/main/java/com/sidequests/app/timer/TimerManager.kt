@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.sidequests.app.data.repository.QuestRepository
-import com.sidequests.app.widget.SideQuestsWidget
+import com.sidequests.core.timer.TimerSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
 
+/** What the screens show of the running timer. */
 data class ActiveTimerState(
     val questId: Long,
     val questTitle: String,
@@ -24,70 +25,8 @@ data class ActiveTimerState(
     val isRunning: Boolean
 )
 
-data class PersistedTimerSnapshot(
-    val questId: Long,
-    val questTitle: String,
-    val accumulatedSeconds: Long,
-    val lastResumedAtMillis: Long,
-    val isRunning: Boolean
-)
-
-interface TimerStateStore {
-    fun save(snapshot: PersistedTimerSnapshot)
-    fun load(): PersistedTimerSnapshot?
-    fun clear()
-}
-
-class PrefsTimerStateStore(context: Context) : TimerStateStore {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    override fun save(snapshot: PersistedTimerSnapshot) {
-        prefs.edit()
-            .putLong(KEY_QUEST_ID, snapshot.questId)
-            .putString(KEY_QUEST_TITLE, snapshot.questTitle)
-            .putLong(KEY_ACCUMULATED_SEC, snapshot.accumulatedSeconds)
-            .putLong(KEY_RESUMED_AT, snapshot.lastResumedAtMillis)
-            .putBoolean(KEY_IS_RUNNING, snapshot.isRunning)
-            .apply()
-    }
-
-    override fun load(): PersistedTimerSnapshot? {
-        val questId = prefs.getLong(KEY_QUEST_ID, -1L)
-        if (questId <= 0L) return null
-        val title = prefs.getString(KEY_QUEST_TITLE, null) ?: return null
-        return PersistedTimerSnapshot(
-            questId = questId,
-            questTitle = title,
-            accumulatedSeconds = prefs.getLong(KEY_ACCUMULATED_SEC, 0L),
-            lastResumedAtMillis = prefs.getLong(KEY_RESUMED_AT, System.currentTimeMillis()),
-            isRunning = prefs.getBoolean(KEY_IS_RUNNING, false)
-        )
-    }
-
-    override fun clear() {
-        prefs.edit().clear().apply()
-    }
-
-    companion object {
-        private const val PREFS_NAME = "sidequests_timer_prefs"
-        private const val KEY_QUEST_ID = "quest_id"
-        private const val KEY_QUEST_TITLE = "quest_title"
-        private const val KEY_ACCUMULATED_SEC = "accumulated_sec"
-        private const val KEY_RESUMED_AT = "resumed_at"
-        private const val KEY_IS_RUNNING = "is_running"
-    }
-}
-
-class InMemoryTimerStateStore : TimerStateStore {
-    private var snapshot: PersistedTimerSnapshot? = null
-    override fun save(snapshot: PersistedTimerSnapshot) {
-        this.snapshot = snapshot
-    }
-    override fun load(): PersistedTimerSnapshot? = snapshot
-    override fun clear() {
-        snapshot = null
-    }
-}
+/** Result of stopping a timer, once its session is logged. */
+data class SavedTimerSession(val questId: Long, val minutes: Int, val logId: Long)
 
 interface TimerServiceController {
     fun startForeground(questTitle: String)
@@ -111,118 +50,106 @@ class AndroidTimerServiceController(private val appContext: Context) : TimerServ
     }
 }
 
+/**
+ * The one timer of the app. Every change to it runs on [mainDispatcher], whoever calls
+ * (screen, notification, quick settings tile), so there is a single writer.
+ * Elapsed time comes from [TimerSession] and the wall clock, never from counting ticks.
+ */
 class TimerManager(
-    private val appContext: Context,
     private val repository: QuestRepository,
-    private val serviceController: TimerServiceController = AndroidTimerServiceController(appContext),
-    private val stateStore: TimerStateStore = PrefsTimerStateStore(appContext),
+    private val serviceController: TimerServiceController,
+    private val stateStore: TimerStateStore,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val onRefreshWidget: suspend () -> Unit = { SideQuestsWidget.refreshAll(appContext) },
-    private val nowMillisProvider: () -> Long = { System.currentTimeMillis() }
+    private val onRefreshWidget: suspend () -> Unit = {},
+    private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     private val scope = CoroutineScope(SupervisorJob() + mainDispatcher)
     private var tickerJob: Job? = null
+    private var session: TimerSession? = null
 
     private val _state = MutableStateFlow<ActiveTimerState?>(null)
     val state: StateFlow<ActiveTimerState?> = _state.asStateFlow()
 
     init {
-        restoreIfPresent()
-    }
-
-    private fun restoreIfPresent() {
-        val saved = stateStore.load() ?: return
-        val extraSec = if (saved.isRunning) {
-            ((nowMillisProvider() - saved.lastResumedAtMillis) / 1000L).coerceAtLeast(0L)
-        } else {
-            0L
-        }
-        _state.value = ActiveTimerState(
-            questId = saved.questId,
-            questTitle = saved.questTitle,
-            elapsedSeconds = saved.accumulatedSeconds + extraSec,
-            isRunning = saved.isRunning
-        )
-        if (saved.isRunning) {
-            startTicker()
+        scope.launch {
+            stateStore.load()?.let { setSession(it) }
+            stateStore.loadPending()?.let { logPending(it) }
         }
     }
 
-    fun start(questId: Long, questTitle: String) {
-        tickerJob?.cancel()
-        val now = nowMillisProvider()
-        _state.value = ActiveTimerState(
-            questId = questId,
-            questTitle = questTitle,
-            elapsedSeconds = 0L,
-            isRunning = true
-        )
-        stateStore.save(
-            PersistedTimerSnapshot(
-                questId = questId,
-                questTitle = questTitle,
-                accumulatedSeconds = 0L,
-                lastResumedAtMillis = now,
-                isRunning = true
-            )
-        )
-        startTicker()
+    fun start(questId: Long, questTitle: String) = onMain {
+        setSession(TimerSession.start(questId, questTitle, nowMillis()))
         serviceController.startForeground(questTitle)
     }
 
-    fun togglePause() {
-        val current = _state.value ?: return
-        val nextRunning = !current.isRunning
-        _state.value = current.copy(isRunning = nextRunning)
-        stateStore.save(
-            PersistedTimerSnapshot(
-                questId = current.questId,
-                questTitle = current.questTitle,
-                accumulatedSeconds = current.elapsedSeconds,
-                lastResumedAtMillis = nowMillisProvider(),
-                isRunning = nextRunning
-            )
-        )
-        if (nextRunning) {
-            startTicker()
-        } else {
-            tickerJob?.cancel()
-        }
+    fun togglePause() = onMain {
+        session?.let { setSession(it.togglePause(nowMillis())) }
     }
 
-    fun stopAndSave(onSaved: suspend (Long?) -> Unit = {}) {
-        val current = _state.value ?: return
-        tickerJob?.cancel()
-        _state.value = null
-        stateStore.clear()
+    /**
+     * Stops the timer and logs the session. The stopped session is written to [stateStore]
+     * first, so a crash before the database write is retried on the next start, and the
+     * repository write is idempotent, so a crash after it does not log twice.
+     */
+    fun stopAndSave(onSaved: suspend (SavedTimerSession) -> Unit = {}) = onMain {
+        val current = session ?: return@onMain
+        val now = nowMillis()
+        val pending = PendingSave(current.questId, current.minutesToLog(now), stoppedAtMillis = now)
+        stateStore.savePending(pending)
+        setSession(null)
         serviceController.stopForeground()
-
-        val minutes = (current.elapsedSeconds / 60.0).roundToInt().coerceAtLeast(1)
-        scope.launch(ioDispatcher) {
-            val logId = repository.logSession(current.questId, minutes, note = "Timer")
-            onRefreshWidget()
-            onSaved(logId)
-        }
+        logPending(pending, onSaved)
     }
 
-    fun discard() {
-        tickerJob?.cancel()
-        _state.value = null
-        stateStore.clear()
+    fun discard() = onMain {
+        if (session == null) return@onMain
+        setSession(null)
         serviceController.stopForeground()
     }
 
-    private fun startTicker() {
+    private fun logPending(pending: PendingSave, onSaved: suspend (SavedTimerSession) -> Unit = {}) {
+        scope.launch {
+            // Fails only when the quest was deleted meanwhile; then there is nothing to log.
+            val logId = runCatching {
+                withContext(ioDispatcher) {
+                    repository.logSessionOnce(pending.questId, pending.minutes, pending.stoppedAtMillis, NOTE)
+                }
+            }.getOrNull()
+            stateStore.clearPending()
+            if (logId == null) return@launch
+            withContext(ioDispatcher) { onRefreshWidget() }
+            onSaved(SavedTimerSession(pending.questId, pending.minutes, logId))
+        }
+    }
+
+    private fun setSession(next: TimerSession?) {
+        session = next
+        if (next == null) stateStore.clear() else stateStore.save(next)
+        publish()
         tickerJob?.cancel()
-        tickerJob = scope.launch {
-            while (true) {
-                delay(1000L)
-                val current = _state.value
-                if (current != null && current.isRunning) {
-                    _state.value = current.copy(elapsedSeconds = current.elapsedSeconds + 1L)
+        if (next?.isRunning == true) {
+            tickerJob = scope.launch {
+                while (true) {
+                    delay(TICK_MILLIS)
+                    publish()
                 }
             }
         }
+    }
+
+    private fun publish() {
+        _state.value = session?.let {
+            ActiveTimerState(it.questId, it.questTitle, it.elapsedSeconds(nowMillis()), it.isRunning)
+        }
+    }
+
+    private fun onMain(block: () -> Unit) {
+        scope.launch { block() }
+    }
+
+    companion object {
+        const val NOTE = "Timer"
+        private const val TICK_MILLIS = 1000L
     }
 }
