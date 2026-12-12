@@ -1,6 +1,7 @@
 package com.sidequests.app.timer
 
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.sidequests.app.SideQuestsApp
@@ -53,14 +54,11 @@ class SideQuestTileService : TileService() {
     private fun refreshTile(activeTimer: ActiveTimerState?) {
         val tile = qsTile ?: return
         tile.icon = Icon.createWithResource(this, android.R.drawable.ic_media_play)
-        if (activeTimer != null) {
-            tile.state = Tile.STATE_ACTIVE
-            tile.label = "Parar Quest"
-            tile.subtitle = activeTimer.questTitle
-        } else {
-            tile.state = Tile.STATE_INACTIVE
-            tile.label = "SideQuest"
-            tile.subtitle = "Iniciar timer"
+        tile.state = if (activeTimer != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.label = if (activeTimer != null) "Parar Quest" else "SideQuest"
+        // Subtitles exist from Android 10; on 8 and 9 setting one would crash the tile.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = activeTimer?.questTitle ?: "Iniciar timer"
         }
         tile.updateTile()
     }
