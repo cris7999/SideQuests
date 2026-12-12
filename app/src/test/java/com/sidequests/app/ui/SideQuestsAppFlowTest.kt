@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.testing.AppHarness
+import com.sidequests.app.testing.tapInSheet
 import com.sidequests.app.ui.theme.SideQuestsTheme
 import com.sidequests.core.backup.BackupCodec
 import com.sidequests.core.backup.BackupDocument
@@ -100,10 +101,13 @@ class SideQuestsAppFlowTest {
 
         composeRule.onNodeWithContentDescription("Nueva SideQuest").performClick()
         composeRule.onNode(hasSetTextAction() and hasText("Nombre")).performTextInput("Docker Mastery")
-        composeRule.onNodeWithText("Crear SideQuest").performClick()
+        composeRule.onNodeWithText("Crear SideQuest").tapInSheet()
 
+        composeRule.waitUntil(5_000) {
+            runBlocking { app.repository.getActiveQuestsOnce().map { it.title } } == listOf("Docker Mastery")
+        }
+        waitForNoText("Crear SideQuest")
         waitForText("Docker Mastery")
-        assertEquals(listOf("Docker Mastery"), runBlocking { app.repository.getActiveQuestsOnce().map { it.title } })
     }
 
     @Test
@@ -151,12 +155,13 @@ class SideQuestsAppFlowTest {
         waitForText("Guardar cambios")
         composeRule.onNode(hasSetTextAction() and hasText("Borrador")).performTextClearance()
         composeRule.onNode(hasSetTextAction() and hasText("Título")).performTextInput("Definitivo")
-        composeRule.onNodeWithText("Guardar cambios").performClick()
+        composeRule.onNodeWithText("Guardar cambios").tapInSheet()
 
-        waitForText("Definitivo")
         composeRule.waitUntil(5_000) {
             runBlocking { app.repository.getActiveQuestsOnce().map { it.title } } == listOf("Definitivo")
         }
+        waitForNoText("Guardar cambios")
+        waitForText("Definitivo")
     }
 
     @Test

@@ -28,6 +28,7 @@ import com.sidequests.app.ui.theme.SideQuestsTheme
 import com.sidequests.core.stats.CategoryXp
 import com.sidequests.core.stats.DailyBarPoint
 import com.sidequests.app.ui.viewmodel.SideQuestsUiState
+import com.sidequests.app.testing.tapInSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -256,8 +257,8 @@ class ScreenComponentsTest {
 
         composeRule.onNodeWithText("Crear SideQuest").assertIsNotEnabled()
         composeRule.onNodeWithText("Nombre").performTextInput("Docker Mastery")
-        composeRule.onNodeWithText("Certificación").performClick()
-        composeRule.onNodeWithText("Crear SideQuest").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Certificación").tapInSheet()
+        composeRule.onNodeWithText("Crear SideQuest").assertIsEnabled().tapInSheet()
 
         assertEquals("Docker Mastery", createdTitle)
         assertEquals(QuestType.CERTIFICATION, createdType)
@@ -280,7 +281,7 @@ class ScreenComponentsTest {
         composeRule.onNodeWithText("Espresso").assertIsDisplayed()
         composeRule.onNodeWithText("Latte Arena").assertIsDisplayed()
         composeRule.onNodeWithText("Pastel Lavanda").assertIsDisplayed()
-        composeRule.onNodeWithText("Pastel Matcha").performClick()
+        composeRule.onNodeWithText("Pastel Matcha").tapInSheet()
 
         assertEquals(AppThemeId.PASTEL_MATCHA, chosen)
     }
@@ -372,7 +373,7 @@ class ScreenComponentsTest {
         composeRule.onNodeWithText("Subir a GitHub").assertIsDisplayed()
         composeRule.onNodeWithText("Últimas sesiones").assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("Borrar sesión").performClick()
+        composeRule.onNodeWithContentDescription("Borrar sesión").tapInSheet()
         assertEquals(20L, deletedLogId)
     }
 

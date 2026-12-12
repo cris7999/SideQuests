@@ -5,11 +5,13 @@ import com.sidequests.app.data.repository.QuestRepository
 import com.sidequests.app.timer.TimerManager
 import com.sidequests.app.ui.viewmodel.SideQuestsViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
  * The app wired as in production, except for Android services: a real Room database
  * in memory, fake files, preferences and timer service, and a clock tests control.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppHarness {
     val clock = MutableClock()
     val db: SideQuestsDatabase = inMemoryDatabase()
@@ -24,7 +26,9 @@ class AppHarness {
         repository = repository,
         serviceController = serviceController,
         stateStore = timerStore,
-        mainDispatcher = Dispatchers.Main.immediate,
+        // Its own single thread: the ticker never ends, and on the main looper it would keep
+        // Robolectric and Compose tests from ever becoming idle. Still a single writer.
+        mainDispatcher = Dispatchers.Default.limitedParallelism(1),
         ioDispatcher = Dispatchers.IO,
         onRefreshWidget = { widgetRefreshes++ },
         nowMillis = clock::millis
