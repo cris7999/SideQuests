@@ -52,6 +52,14 @@ android {
         unitTests {
             // Robolectric needs merged resources and manifest for Room, prefs and Compose tests.
             isIncludeAndroidResources = true
+            all {
+                it.testLogging {
+                    events("failed")
+                    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                    showCauses = true
+                    showStackTraces = true
+                }
+            }
         }
     }
 

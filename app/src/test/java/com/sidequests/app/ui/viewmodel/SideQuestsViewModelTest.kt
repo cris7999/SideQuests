@@ -70,7 +70,7 @@ class SideQuestsViewModelTest {
         eventually { vm.uiState.value.activeQuests.firstOrNull { it.quest.title == title } }
 
     @Test
-    fun `quick log adds minutes and offers to undo`() = runBlocking {
+    fun `quick log adds minutes and offers to undo`() = runBlocking<Unit> {
         insert("AWS")
         val quest = questNamed("AWS").quest
 
@@ -85,7 +85,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `creating a quest with a blank title does nothing`() = runBlocking {
+    fun `creating a quest with a blank title does nothing`() = runBlocking<Unit> {
         vm.createQuest(form(title = "   "))
         vm.createQuest(form(title = "Docker"))
         val created = questNamed("Docker")
@@ -94,7 +94,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `editing a quest goes through the domain rules`() = runBlocking {
+    fun `editing a quest goes through the domain rules`() = runBlocking<Unit> {
         insert("Leer", QuestType.HABIT)
         val quest = questNamed("Leer").quest
 
@@ -106,7 +106,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `archiving moves the quest out of the active list`() = runBlocking {
+    fun `archiving moves the quest out of the active list`() = runBlocking<Unit> {
         insert("Vieja")
         vm.setArchived(questNamed("Vieja").quest, archived = true)
         eventually { vm.uiState.value.archivedQuests.firstOrNull { it.quest.title == "Vieja" } }
@@ -114,7 +114,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `module steps stay within the total`() = runBlocking {
+    fun `module steps stay within the total`() = runBlocking<Unit> {
         app.repository.insertQuest(
             QuestEntity(title = "Cert", type = QuestType.CERTIFICATION, totalModules = 3, completedModules = 2)
         )
@@ -125,7 +125,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `filters toggle and random pick only picks a matching quest`() = runBlocking {
+    fun `filters toggle and random pick only picks a matching quest`() = runBlocking<Unit> {
         insert("Corta", minutes = 10)
         insert("Larga", minutes = 60)
         questNamed("Larga")
@@ -142,14 +142,14 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `random pick with nothing matching says so`() = runBlocking {
+    fun `random pick with nothing matching says so`() = runBlocking<Unit> {
         vm.pickRandomForGap()
         awaitEvent("No hay SideQuests para ese filtro")
         Unit
     }
 
     @Test
-    fun `seeding twice tells the user the samples were already there`() = runBlocking {
+    fun `seeding twice tells the user the samples were already there`() = runBlocking<Unit> {
         vm.seedSamples()
         awaitEvent("Ejemplos añadidos")
         vm.seedSamples()
@@ -158,7 +158,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `export writes the backup to the chosen file`() = runBlocking {
+    fun `export writes the backup to the chosen file`() = runBlocking<Unit> {
         insert("AWS")
         vm.exportBackup("content://backup.json")
         awaitEvent("Copia de seguridad exportada")
@@ -166,7 +166,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `an invalid backup is refused and nothing changes`() = runBlocking {
+    fun `an invalid backup is refused and nothing changes`() = runBlocking<Unit> {
         insert("Mía")
         app.files.files["content://bad.json"] = "{ not json"
 
@@ -178,7 +178,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `a backup with broken references lists the problems`() = runBlocking {
+    fun `a backup with broken references lists the problems`() = runBlocking<Unit> {
         val broken = BackupDocument(
             quests = emptyList(),
             logs = listOf(BackupLog(id = 1, questId = 9, minutes = 5, timestampMillis = 1))
@@ -192,7 +192,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `a valid backup waits for confirmation before replacing data`() = runBlocking {
+    fun `a valid backup waits for confirmation before replacing data`() = runBlocking<Unit> {
         insert("Mía")
         app.files.files["content://ok.json"] = BackupCodec.encode(sampleBackup())
 
@@ -210,7 +210,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `cancelling an import keeps the data`() = runBlocking {
+    fun `cancelling an import keeps the data`() = runBlocking<Unit> {
         insert("Mía")
         app.files.files["content://ok.json"] = BackupCodec.encode(sampleBackup())
         vm.requestImport("content://ok.json")
@@ -223,14 +223,14 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `a missing file is reported`() = runBlocking {
+    fun `a missing file is reported`() = runBlocking<Unit> {
         vm.requestImport("content://missing.json")
         awaitEvent("No se pudo leer el archivo")
         Unit
     }
 
     @Test
-    fun `stopping the timer asks for motivation and next step`() = runBlocking {
+    fun `stopping the timer asks for motivation and next step`() = runBlocking<Unit> {
         insert("AWS")
         val quest = questNamed("AWS").quest
         vm.startTimer(quest)
@@ -249,7 +249,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `feedback on a habit never sets a next step`() = runBlocking {
+    fun `feedback on a habit never sets a next step`() = runBlocking<Unit> {
         insert("Leer", QuestType.HABIT)
         val quest = questNamed("Leer").quest
         vm.savePostTimerFeedback(quest, logId = null, motivation = 5, nextStep = "algo")
@@ -258,7 +258,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `discarding the timer logs nothing`() = runBlocking {
+    fun `discarding the timer logs nothing`() = runBlocking<Unit> {
         insert("AWS")
         vm.startTimer(questNamed("AWS").quest)
         eventually { vm.uiState.value.activeTimer }
@@ -269,7 +269,7 @@ class SideQuestsViewModelTest {
     }
 
     @Test
-    fun `daily goal and theme go to the preferences`() = runBlocking {
+    fun `daily goal and theme go to the preferences`() = runBlocking<Unit> {
         vm.setDailyGoalMinutes(1_000)
         assertEquals(480, eventually { vm.uiState.value.dailyGoalMinutes.takeIf { it == 480 } })
         vm.selectTheme(com.sidequests.app.ui.theme.AppThemeId.PASTEL_MATCHA)

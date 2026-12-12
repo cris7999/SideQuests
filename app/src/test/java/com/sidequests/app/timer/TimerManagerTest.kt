@@ -7,6 +7,7 @@ import com.sidequests.app.data.repository.QuestRepository
 import com.sidequests.app.testing.InMemoryTimerStateStore
 import com.sidequests.app.testing.MutableClock
 import com.sidequests.app.testing.RecordingServiceController
+import com.sidequests.app.testing.eventually
 import com.sidequests.app.testing.inMemoryDatabase
 import com.sidequests.core.quest.QuestType
 import com.sidequests.core.timer.TimerSession
@@ -138,7 +139,8 @@ class TimerManagerTest {
         timer.start(questId, "Quick Fix")
         wait(125) // 2m 05s rounds to 2m
         timer.stopAndSave { saved = it }
-        runCurrent()
+        // The log is written on Room's own thread: wait for it in real time.
+        eventually { saved }
 
         assertNull(timer.state.value)
         assertEquals(1, controller.stoppedCount)
@@ -158,8 +160,7 @@ class TimerManagerTest {
         timer.start(questId, "Estudiar AWS")
         wait(10)
         timer.stopAndSave()
-        runCurrent()
-        assertEquals(1, repository.observeAllLogs().first().single().minutes)
+        assertEquals(1, eventually { repository.observeAllLogs().first().singleOrNull() }.minutes)
     }
 
     @Test
@@ -168,9 +169,9 @@ class TimerManagerTest {
         store.pending = PendingSave(questId, minutes = 12, stoppedAtMillis = 42_000)
 
         manager()
-        runCurrent()
 
-        val log = repository.observeAllLogs().first().single()
+        val log = eventually { repository.observeAllLogs().first().singleOrNull() }
+        eventually { if (store.pending == null) Unit else null }
         assertEquals(12, log.minutes)
         assertEquals(42_000L, log.timestampMillis)
         assertNull(store.pending)
@@ -183,7 +184,7 @@ class TimerManagerTest {
         store.pending = PendingSave(questId, minutes = 12, stoppedAtMillis = 42_000)
 
         manager()
-        runCurrent()
+        eventually { if (store.pending == null) Unit else null }
 
         assertEquals(1, repository.observeAllLogs().first().size)
         assertNull(store.pending)
@@ -194,7 +195,7 @@ class TimerManagerTest {
         store.pending = PendingSave(questId = 404L, minutes = 5, stoppedAtMillis = 1_000)
 
         manager()
-        runCurrent()
+        eventually { if (store.pending == null) Unit else null }
 
         assertTrue(repository.observeAllLogs().first().isEmpty())
         assertNull(store.pending)
