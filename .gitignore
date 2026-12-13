@@ -30,6 +30,7 @@ captures/
 .cxx/
 *.jks
 *.keystore
+!app/debug.keystore
 
 # Keystore / Secrets
 keystore.properties
