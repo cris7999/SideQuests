@@ -27,6 +27,18 @@ android {
         }
     }
 
+    signingConfigs {
+        // A fixed debug key, kept in the repo on purpose: every CI build is signed
+        // the same way, so a new APK installs over the old one and keeps its data.
+        // It protects nothing; never use it for a store release.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

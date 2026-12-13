@@ -1,0 +1,44 @@
+name: APK
+
+# Builds an installable APK from main and publishes it as the "apk-latest" release,
+# so the newest build is always at one fixed download link.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build and publish debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :app:assembleDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk SideQuests.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideQuests-apk
+          path: SideQuests.apk
+      - name: Publish the apk-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --cleanup-tag --yes || true
+          gh release create apk-latest SideQuests.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "SideQuests (última versión)" \
+            --notes "APK de prueba generado desde main (commit ${GITHUB_SHA::7}). Descárgalo desde el móvil e instálalo."
