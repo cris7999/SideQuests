@@ -1,5 +1,6 @@
 package com.sidequests.app.ui.components
 
+import com.sidequests.app.ui.theme.LocalIsDarkTheme
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -151,7 +152,7 @@ fun GlassCard(
     val shape = RoundedCornerShape(cornerRadius)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val primary = MaterialTheme.colorScheme.primary
-    val isDark = surfaceColor.red + surfaceColor.green + surfaceColor.blue < 1.5f
+    val isDark = LocalIsDarkTheme.current
 
     val glassFill = Brush.verticalGradient(
         colors = listOf(
@@ -234,7 +235,7 @@ fun GlassButton(
 
     val primary = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
-    val isDark = surface.red + surface.green + surface.blue < 1.5f
+    val isDark = LocalIsDarkTheme.current
 
     val bgBrush = when {
         !enabled -> Brush.verticalGradient(
@@ -295,7 +296,7 @@ fun GlassButtonGroup(
     content: @Composable RowScope.() -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
-    val isDark = surface.red + surface.green + surface.blue < 1.5f
+    val isDark = LocalIsDarkTheme.current
     val shape = RoundedCornerShape(16.dp)
 
     Row(
@@ -336,7 +337,7 @@ fun GlassBadge(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val surface = MaterialTheme.colorScheme.surface
-    val isDark = surface.red + surface.green + surface.blue < 1.5f
+    val isDark = LocalIsDarkTheme.current
 
     Surface(
         modifier = modifier,
@@ -381,7 +382,7 @@ fun <T> GlassSegmentedTabs(
 
     val surface = MaterialTheme.colorScheme.surface
     val primary = MaterialTheme.colorScheme.primary
-    val isDark = surface.red + surface.green + surface.blue < 1.5f
+    val isDark = LocalIsDarkTheme.current
     val containerShape = CircleShape
 
     BoxWithConstraints(

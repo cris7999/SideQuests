@@ -1,8 +1,8 @@
 package com.sidequests.app.data.local
 
 import androidx.room.TypeConverter
-import com.sidequests.app.data.model.EnergyLevel
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.EnergyLevel
+import com.sidequests.core.quest.QuestType
 
 class Converters {
     @TypeConverter

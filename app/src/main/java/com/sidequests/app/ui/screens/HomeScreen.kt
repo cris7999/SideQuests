@@ -1,5 +1,6 @@
 package com.sidequests.app.ui.screens
 
+import com.sidequests.core.format.Durations
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.sidequests.app.data.model.EnergyLevel
+import com.sidequests.core.quest.EnergyLevel
 import com.sidequests.app.data.model.QuestEntity
 import com.sidequests.app.data.model.QuestWithStats
 import com.sidequests.app.timer.ActiveTimerState
@@ -107,7 +108,7 @@ fun HomeScreen(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Esta semana rescataste ${formatMinutes(state.weeklyRescuedMinutes)}",
+                    text = "Esta semana rescataste ${Durations.minutes(state.weeklyRescuedMinutes)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -315,7 +316,7 @@ private fun ActiveTimerBanner(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = formatSeconds(timer.elapsedSeconds),
+                    text = Durations.clock(timer.elapsedSeconds),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -379,16 +380,4 @@ private fun EmptyHomeCard(
             }
         }
     }
-}
-
-private fun formatMinutes(minutes: Int): String {
-    val h = minutes / 60
-    val m = minutes % 60
-    return if (h > 0) "${h}h ${m}m" else "${m}m"
-}
-
-private fun formatSeconds(totalSeconds: Long): String {
-    val mins = totalSeconds / 60
-    val secs = totalSeconds % 60
-    return "%02d:%02d".format(mins, secs)
 }

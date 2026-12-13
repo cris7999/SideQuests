@@ -32,25 +32,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.sidequests.app.data.model.EnergyLevel
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.EnergyLevel
+import com.sidequests.core.quest.QuestType
+import com.sidequests.core.quest.QuestPlan
+import com.sidequests.app.data.model.NewQuestForm
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuickAddQuestSheet(
     onDismiss: () -> Unit,
-    onCreate: (
-        title: String,
-        type: QuestType,
-        category: String,
-        nextStep: String,
-        estimatedMinutes: Int,
-        energyLevel: EnergyLevel,
-        weeklyGoalMinutes: Int,
-        weeklyGoalDays: Int,
-        totalModules: Int,
-        examDaysFromNow: Int?
-    ) -> Unit
+    onCreate: (NewQuestForm) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -233,16 +224,19 @@ fun QuickAddQuestSheet(
             Button(
                 onClick = {
                     onCreate(
-                        title,
-                        selectedType,
-                        category,
-                        nextStep,
-                        estimatedMinutes,
-                        energyLevel,
-                        weeklyGoalMinutesText.toIntOrNull()?.coerceAtLeast(10) ?: 60,
-                        weeklyGoalDaysText.toIntOrNull()?.coerceIn(1, 7) ?: 3,
-                        totalModulesText.toIntOrNull() ?: 0,
-                        examDaysText.toIntOrNull()
+                        NewQuestForm(
+                            title = title,
+                            type = selectedType,
+                            category = category,
+                            nextStep = nextStep,
+                            estimatedMinutes = estimatedMinutes,
+                            energyLevel = energyLevel,
+                            // Out of range numbers are pulled back in by QuestPlan, in one place.
+                            weeklyGoalMinutes = weeklyGoalMinutesText.toIntOrNull() ?: QuestPlan.DEFAULT_WEEKLY_GOAL_MINUTES,
+                            weeklyGoalDays = weeklyGoalDaysText.toIntOrNull() ?: QuestPlan.DEFAULT_WEEKLY_GOAL_DAYS,
+                            totalModules = totalModulesText.toIntOrNull() ?: 0,
+                            examDaysFromNow = examDaysText.toIntOrNull()
+                        )
                     )
                     onDismiss()
                 },

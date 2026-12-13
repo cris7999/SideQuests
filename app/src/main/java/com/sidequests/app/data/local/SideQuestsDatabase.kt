@@ -14,13 +14,15 @@ import com.sidequests.app.data.model.SubTaskEntity
 @Database(
     entities = [QuestEntity::class, SessionLogEntity::class, SubTaskEntity::class],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class SideQuestsDatabase : RoomDatabase() {
     abstract fun questDao(): QuestDao
 
     companion object {
+        const val FILE_NAME = "sidequests.db"
+
         @Volatile
         private var INSTANCE: SideQuestsDatabase? = null
 
@@ -48,16 +50,17 @@ abstract class SideQuestsDatabase : RoomDatabase() {
             }
         }
 
+        /** Every migration, in order. Tests open old databases with exactly this list. */
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
+        fun build(context: Context, fileName: String = FILE_NAME): SideQuestsDatabase =
+            Room.databaseBuilder(context.applicationContext, SideQuestsDatabase::class.java, fileName)
+                .addMigrations(*ALL_MIGRATIONS)
+                .build()
+
         fun getInstance(context: Context): SideQuestsDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    SideQuestsDatabase::class.java,
-                    "sidequests.db"
-                )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                    .build()
-                    .also { INSTANCE = it }
+                INSTANCE ?: build(context).also { INSTANCE = it }
             }
         }
     }

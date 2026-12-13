@@ -2,6 +2,8 @@ package com.sidequests.app.data.model
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.sidequests.core.quest.EnergyLevel
+import com.sidequests.core.quest.QuestType
 import kotlinx.serialization.Serializable
 
 @Serializable

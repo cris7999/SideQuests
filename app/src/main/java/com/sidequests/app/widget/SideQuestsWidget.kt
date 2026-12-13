@@ -31,7 +31,8 @@ import androidx.glance.text.TextStyle
 import com.sidequests.app.MainActivity
 import com.sidequests.app.SideQuestsApp
 import com.sidequests.app.data.model.QuestEntity
-import com.sidequests.app.data.model.QuestType
+import com.sidequests.core.quest.QuestType
+import com.sidequests.core.quest.QuickLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -104,8 +105,8 @@ class SideQuestsWidget : GlanceAppWidget() {
 
     @Composable
     private fun WidgetQuestRow(quest: QuestEntity) {
-        val quickMinutes = if (quest.type == QuestType.HABIT) quest.estimatedMinutes.coerceAtLeast(10) else 15
-        val actionLabel = if (quest.type == QuestType.HABIT) "✓" else "+15m"
+        val quickMinutes = QuickLog.minutesFor(quest.type, quest.estimatedMinutes)
+        val actionLabel = if (quest.type == QuestType.HABIT) "✓" else "+${quickMinutes}m"
 
         Row(
             modifier = GlanceModifier
